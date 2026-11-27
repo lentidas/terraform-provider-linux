@@ -12,10 +12,19 @@ TEST_ACC_LINUX_PROVIDER_PORT = "2222"
 description = "Build the provider binary"
 run = "go build"
 
+# The default version is the last release, which release-please keeps in .release-please-manifest.json, with semver
+# build metadata (+local.N) so that it never collides with the published release: OpenTofu does not match a requirement
+# for the plain release against it, while an exact requirement for the build or a range such as >= 0.9.1 does.
 [tasks.build-local]
 description = "Build the provider into the local OpenTofu filesystem mirror (see README)"
-usage = 'arg "[version]" help="Version directory of the mirror package" default="0.7.2"'
-run = 'go build -o "build/providers/registry.opentofu.org/lentidas/linux/${usage_version}/$(go env GOOS)_$(go env GOARCH)/terraform-provider-linux_v${usage_version}"'
+usage = 'arg "[version]" help="Version of the mirror package, by default the last release plus +local.1"'
+run = '''
+released=$(sed -n 's/^[[:space:]]*"\.":[[:space:]]*"\([^"]*\)".*/\1/p' .release-please-manifest.json)
+[ -n "$released" ] || { echo "cannot read the last release from .release-please-manifest.json" >&2; exit 1; }
+version="${usage_version:-${released}+local.1}"
+go build -o "build/providers/registry.opentofu.org/lentidas/linux/${version}/$(go env GOOS)_$(go env GOARCH)/terraform-provider-linux_v${version}"
+echo "Built version ${version}"
+'''
 
 [tasks.vet]
 description = "Run go vet"
