@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"text/template"
 
-	"github.com/MakeNowJust/heredoc"
+	"github.com/MakeNowJust/heredoc/v2"
 	"github.com/Masterminds/sprig"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
 	"go.uber.org/zap/buffer"
