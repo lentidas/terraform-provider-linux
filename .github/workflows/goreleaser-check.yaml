@@ -51,7 +51,7 @@ jobs:
         } >> "$GITHUB_ENV"
 
     - name: Build and sign a snapshot release
-      uses: goreleaser/goreleaser-action@v7.2.2
+      uses: goreleaser/goreleaser-action@v7.3.0
       with:
         distribution: goreleaser
         version: "~> v2"
