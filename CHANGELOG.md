@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.10.0](https://github.com/lentidas/terraform-provider-linux/compare/v0.9.1...v0.10.0) (2026-11-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* a create without overwrite onto a dangling symlink used to succeed by writing through the link and now fails with the same error as for any other existing path.
+
+### Bug Fixes
+
+* creates the parent of a moved file and records where it ended up ([6a105ee](https://github.com/lentidas/terraform-provider-linux/commit/6a105ee5de4bfed2a1a89876c52fd0d12a38e93e))
+* keeps a directory that is moved onto itself ([f3209fb](https://github.com/lentidas/terraform-provider-linux/commit/f3209fb448f73bc1abaabac28a86bda99343fc80))
+* keeps recycled files from overwriting each other ([c7906d3](https://github.com/lentidas/terraform-provider-linux/commit/c7906d345f591673285102586da34eb5d12efc9b))
+* moves directories without losing hidden entries ([913f10d](https://github.com/lentidas/terraform-provider-linux/commit/913f10d25b2a158f1d36036a02dc1d7631c3478a))
+* treats a dangling symlink as an existing path ([3190c94](https://github.com/lentidas/terraform-provider-linux/commit/3190c94195a8a98b98a8e095696b8cbb28e5a2c2))
+* treats a file path that only differs by slashes as no move ([661390d](https://github.com/lentidas/terraform-provider-linux/commit/661390d39e105c889b35e58522130ba29ffb1cb5))
+
+
+### Documentation
+
+* adds the installation instructions and a generic development guide ([72613a6](https://github.com/lentidas/terraform-provider-linux/commit/72613a608a7283406b5bb6c87c5375a3c66525c1))
+* describes the supported systems and the registry listing ([8c99fb1](https://github.com/lentidas/terraform-provider-linux/commit/8c99fb137c2507457df1beea24630a8c871acba8))
+* documents the limits of merging a directory ([c0c12dd](https://github.com/lentidas/terraform-provider-linux/commit/c0c12dd05b6c02f6a8aa2eb6e57d7f8d7817b963))
+* introduces the fork and the reasons behind it ([a87be01](https://github.com/lentidas/terraform-provider-linux/commit/a87be011b3ba8d452e9bd851fae6676e518e2228))
+
+
+### Miscellaneous Chores
+
+* adds flag required to onboard repository to Renovate ([35f6e0b](https://github.com/lentidas/terraform-provider-linux/commit/35f6e0b632f6870f710ad19248b94d66b9af940e))
+* adds flag required to onboard repository to Renovate ([#8](https://github.com/lentidas/terraform-provider-linux/issues/8)) ([3c262d8](https://github.com/lentidas/terraform-provider-linux/commit/3c262d82c7a74e9f414a9479b3799446de399dec))
+* **deps:** update actions/checkout action [skip ci] ([#18](https://github.com/lentidas/terraform-provider-linux/issues/18)) ([39bdf81](https://github.com/lentidas/terraform-provider-linux/commit/39bdf811ded33246cb478f459410fd6fc0c77432))
+* **deps:** update actions/create-github-app-token action ([#19](https://github.com/lentidas/terraform-provider-linux/issues/19)) ([cb06807](https://github.com/lentidas/terraform-provider-linux/commit/cb06807db1d56e17ea62daa9c51763945aa59793))
+* merge PR [#13](https://github.com/lentidas/terraform-provider-linux/issues/13) ([c99c6fe](https://github.com/lentidas/terraform-provider-linux/commit/c99c6fe8ce0e124ca0927df88253f3e63ce1a2b8))
+
+
+### Tests
+
+* runs the acceptance tests with dash as /bin/sh ([2830959](https://github.com/lentidas/terraform-provider-linux/commit/2830959f814d3f8a72cb088e54772c1ca98c34ea))
+
+
+### Build System
+
+* derives the default local build version from the release manifest ([51eba36](https://github.com/lentidas/terraform-provider-linux/commit/51eba3663f346bc7a654b5b313a0e839db5edd7c))
+
 ## [0.9.1](https://github.com/lentidas/terraform-provider-linux/compare/v0.9.0...v0.9.1) (2026-11-25)
 
 
