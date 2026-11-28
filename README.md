@@ -1,16 +1,34 @@
-Terraform Provider Linux
-========================
+<h1 align="center" style="margin-top: 0px;">terraform-provider-linux</h1>
 
-[![Release](https://img.shields.io/github/v/release/lentidas/terraform-provider-linux)](https://github.com/lentidas/terraform-provider-linux/releases) [![Tests](https://img.shields.io/github/actions/workflow/status/lentidas/terraform-provider-linux/tests.yaml?label=tests)](https://github.com/lentidas/terraform-provider-linux/actions/workflows/tests.yaml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/lentidas/terraform-provider-linux)](https://goreportcard.com/report/github.com/lentidas/terraform-provider-linux)
+<div align="center">
 
-- Website: <https://github.com/lentidas/terraform-provider-linux>
+![Release](https://img.shields.io/github/v/release/lentidas/terraform-provider-linux?style=for-the-badge) ![License](https://img.shields.io/github/license/lentidas/terraform-provider-linux?style=for-the-badge)
+![Tests](https://img.shields.io/github/actions/workflow/status/lentidas/terraform-provider-linux/tests.yaml?style=for-the-badge&label=Tests)
 
-Requirements
-------------
+</div>
 
-- [Terraform](https://www.terraform.io/downloads.html) 0.12.x
-- [Go](https://golang.org/doc/install) at the version of the `go` directive in `go.mod`, which mise installs (to build the provider plugin)
+OpenTofu/Terraform provider for managing Linux machines via SSH. It allows you to create and manage files, directories, and do anything else you have in mind through scripting.
+
+## About this fork
+
+While using the original `telkomindonesia/linux` provider to manage my Linux machines, I ran into a bug that led me down a rabbit hole of fixes: the provider panicked on refresh when a file it managed had been deleted from the host. The original code also seemed to be a bit unmaintained, and thinking about it, I realized that I could bring more improvements and maintenance to it, so I decided to create this fork.
+
+Keeping in time with the current tides, I heavily used AI tools to assist in the review of the original code and in the first fixes of the provider. However, I made a conscious effort to aim for a reasonable balance between hardcore handmade code and full-on blind vibe-coded code.
+
+The code inherited from the upstream project went through an independent review, also assisted by AI, and its findings are being fixed in small, tested releases (see the [changelog](CHANGELOG.md) and the pull requests). I use this provider in my own infrastructure, but I do not exclude the possibility of remaining issues, so **use it at your own risk**.
+
+## But, why?!
+
+In case you are wondering, yes, I'm aware OpenTofu/Terraform might not be the most usual choice for managing Linux machines. I've used Ansible before, quite extensively actually, but I always felt it lacked some stateful capabilities that I wanted. I'm also aware I could have simply used OpenTofu with the Ansible provider. Heck, for the stateful capabilities I could have also looked at OpenVox/Puppet.
+
+Those are all valid remarks :slightly_smiling_face:
+
+I decided to go down this path because:
+
+1. I'm more used to OpenTofu and already manage most of my infrastructure with it
+2. I felt that the `linux_script` resource of this provider is capable of everything I need, now that the code (for the `create`, `read`, `update` and `delete` operations) is cheaper to produce using AI tools.
+
+In the end, as with everything else in a homelab, sometimes it is more of a personal choice rather than a strictly technical one.
 
 Supported systems
 -----------------
