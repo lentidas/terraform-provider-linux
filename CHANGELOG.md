@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.10.1](https://github.com/lentidas/terraform-provider-linux/compare/v0.10.0...v0.10.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **deps:** updates the Go and GitHub Actions dependencies ([#23](https://github.com/lentidas/terraform-provider-linux/issues/23)) ([4d78fa3](https://github.com/lentidas/terraform-provider-linux/commit/4d78fa31598d7d5072b6d37871f9249fe03db1cb))
+* **deps:** updates the Go dependencies of the provider ([5f9daac](https://github.com/lentidas/terraform-provider-linux/commit/5f9daac61d5111a09f8b129c2f7a5669c67989e3))
+
+
+### Miscellaneous Chores
+
+* **deps:** pin docker/dockerfile docker tag to 572cebb ([#10](https://github.com/lentidas/terraform-provider-linux/issues/10)) ([acb4b42](https://github.com/lentidas/terraform-provider-linux/commit/acb4b423262dc0456c147afa6ac08d20df8b47ac))
+* **deps:** update debian:trixie-slim docker digest to 8aa5a7b ([#11](https://github.com/lentidas/terraform-provider-linux/issues/11)) ([4bd235a](https://github.com/lentidas/terraform-provider-linux/commit/4bd235a85857d57b5cd9196cc0885e676f64c4cb))
+* **deps:** update dependency opentofu to v1.13.10 ([#15](https://github.com/lentidas/terraform-provider-linux/issues/15)) ([4df9265](https://github.com/lentidas/terraform-provider-linux/commit/4df926537fb112a3f1fbc44a934a82bb220bc48e))
+* **deps:** update goreleaser/goreleaser-action action to v7.3.0 ([#20](https://github.com/lentidas/terraform-provider-linux/issues/20)) ([58545cd](https://github.com/lentidas/terraform-provider-linux/commit/58545cd69b947af0adb0ceae2c55eaf3b8edde99))
+* **deps:** updates heredoc to v2 ([75ef4f5](https://github.com/lentidas/terraform-provider-linux/commit/75ef4f5f75a30cf86c4a6a12d1cfaf66406c0fc6))
+* **deps:** updates the golang.org/x modules of the docs tooling ([bf27d3b](https://github.com/lentidas/terraform-provider-linux/commit/bf27d3b9086c2b0d86ac8f638658d355e4d1cd7e))
+* **deps:** updates the requirements of the communicator module ([55016c2](https://github.com/lentidas/terraform-provider-linux/commit/55016c2145fd2a2e2244bc06e319b75168ec77b1))
+
+
+### Continuous Integration
+
+* **deps:** updates checkout to v7.0.1 and commitlint to v2.0.0 ([d4496b3](https://github.com/lentidas/terraform-provider-linux/commit/d4496b35a89f49dbd5289358cd17d8dc5a4db87d))
+
 ## [0.10.0](https://github.com/lentidas/terraform-provider-linux/compare/v0.9.1...v0.10.0) (2026-11-28)
 
 
