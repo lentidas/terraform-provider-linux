@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.2](https://github.com/lentidas/terraform-provider-linux/compare/v0.10.1...v0.10.2) (2026-11-28)
+
+
+### Miscellaneous Chores
+
+* **deps:** update jdx/mise-action action to v5.4.0 ([#24](https://github.com/lentidas/terraform-provider-linux/issues/24)) ([1a5c5df](https://github.com/lentidas/terraform-provider-linux/commit/1a5c5df49b5ffc96149e741beffe7aabd3c1c4be))
+
+
+### Tests
+
+* adds acceptance tests for the effect of the hardening on a real host ([b30867b](https://github.com/lentidas/terraform-provider-linux/commit/b30867b9cc3e0d36ed8d5138983c5a2cbfd57618))
+
 ## [0.10.1](https://github.com/lentidas/terraform-provider-linux/compare/v0.10.0...v0.10.1) (2026-11-28)
 
 
