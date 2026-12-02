@@ -70,7 +70,7 @@ run = 'TF_ACC_TERRAFORM_PATH="$(command -v tofu)" go test ./... -timeout 120m'
 # change the ones of the provider.
 [tasks.docs]
 description = "Generate the provider documentation in docs/ from the schema, templates and examples, then validate it"
-tools = { terraform = "1.17.2" }
+tools = { terraform = "1.17.3" }
 run = [
   "go tool -modfile=tools/go.mod tfplugindocs generate --provider-name linux --rendered-provider-name Linux",
   "go tool -modfile=tools/go.mod tfplugindocs validate --provider-name linux",
