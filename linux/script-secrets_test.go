@@ -16,8 +16,8 @@ func scriptReadFixture(t *testing.T, env map[string]interface{}) (*schema.Resour
 	pool, commands := recordingPool(t, func(command string) (string, string, int) {
 		switch {
 		case strings.HasPrefix(command, "scp "):
-			return "\x00\x00\x00\x00", "", 0
-		case strings.Contains(command, "TOKEN="):
+			return scpAck, "", 0
+		case isScriptRun(command):
 			return "", "script failed", 1
 		}
 		return "", "", 0
@@ -45,7 +45,18 @@ func TestScriptSensitiveEnvironmentIsNotDisclosed(t *testing.T) {
 		require.NotContains(t, rd.Get(attrScriptFaultyOutput), testSecret)
 		require.NotContains(t, rd.Get(attrScriptDirtyOutput), testSecret)
 		require.NotContains(t, rd.Get(attrScriptOutput), testSecret)
-		require.True(t, containsAny(commands(), "TOKEN="+testSecret), "the script still receives the value")
+		require.False(t, containsAny(commands(), testSecret), "the value must not be on any command line")
+		require.True(t, containsAny(commands(), ".sh.env && rm -f "), "the script sources the value from a file")
+		run, removed := -1, -1
+		for i, c := range commands() {
+			switch {
+			case isScriptRun(c):
+				run = i
+			case strings.HasSuffix(c, ".sh.env ;}") && strings.Contains(c, "rm -rf "):
+				removed = i
+			}
+		}
+		require.Greater(t, removed, run, "the env file must be removed after a failed run, which never reached its own rm")
 	})
 
 	t.Run("failed create is not reported in diagnostics", func(t *testing.T) {

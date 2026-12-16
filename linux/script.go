@@ -27,23 +27,13 @@ func (e env) validate() error {
 	return nil
 }
 
-// overlay returns a copy of e in which the entries of o win.
-func (e env) overlay(o env) env {
-	m := make(env, len(e)+len(o))
-	for k, v := range e {
-		m[k] = v
-	}
-	for k, v := range o {
-		m[k] = v
-	}
-	return m
-}
-
-// mask keeps the names and hides the values.
-func (e env) mask() env {
+// without returns a copy of e without the names that o defines.
+func (e env) without(o env) env {
 	m := make(env, len(e))
-	for k := range e {
-		m[k] = "***"
+	for k, v := range e {
+		if _, ok := o[k]; !ok {
+			m[k] = v
+		}
 	}
 	return m
 }
@@ -75,6 +65,11 @@ func (e env) multiline() string {
 	return e.serialize("\n")
 }
 
+// exports renders e as a file for a POSIX shell to source.
+func (e env) exports() string {
+	return "export " + e.serialize("\nexport ") + "\n"
+}
+
 type script struct {
 	l *linux
 
@@ -96,7 +91,7 @@ func (sc *script) scriptForUpload() (io.Reader, error) {
 	// prevent communicator from appending #!/bin/sh
 	reader := bufio.NewReader(strings.NewReader(sc.body))
 	prefix, err := reader.Peek(2)
-	if err != nil {
+	if err != nil && err != io.EOF { // a body shorter than two bytes, such as `:`, has no shebang
 		return nil, fmt.Errorf("Error reading script: %s", err)
 	}
 	var script bytes.Buffer
@@ -108,7 +103,7 @@ func (sc *script) scriptForUpload() (io.Reader, error) {
 }
 
 func (sc *script) upload(ctx context.Context) (path string, err error) {
-	path = shellescape.Quote(sc.l.scriptPath(ctx))
+	path = sc.l.scriptPath(ctx)
 	s, err := sc.scriptForUpload()
 	if err != nil {
 		return "", err
@@ -133,25 +128,45 @@ func (sc *script) exec(ctx context.Context) (res string, err error) {
 	}
 	defer func() { _ = sc.l.remove(ctx, path, "") }()
 
-	command := func(e env) string {
-		return fmt.Sprintf(`{ %s && %s && %s %s ;}`,
-			shellescape.QuoteCommand([]string{"mkdir", "-p", sc.workdir}),
-			shellescape.QuoteCommand([]string{"cd", sc.workdir}),
-			e.inline(), shellescape.QuoteCommand(append(sc.interpreter, path)),
-		)
+	// Sensitive values travel in a private file instead of the command line, where the process list would show them.
+	var envPath string
+	if len(sc.sensitiveEnv) > 0 {
+		envPath = path + ".env"
+		defer func() { _ = sc.l.remove(ctx, envPath, "") }()
+		if err = sc.l.upload(ctx, envPath, strings.NewReader(sc.sensitiveEnv.exports())); err != nil {
+			return
+		}
 	}
-	cmd := command(sc.env.overlay(sc.sensitiveEnv))
+
 	stdout, stderr := new(bytes.Buffer), new(bytes.Buffer)
 	err = sc.l.exec(ctx, &remote.Cmd{
-		Command:  cmd,
-		Redacted: command(sc.env.overlay(sc.sensitiveEnv.mask())),
-		Stdin:    sc.stdin,
-		Stdout:   stdout,
-		Stderr:   stderr,
+		Command: sc.command(path, envPath),
+		Stdin:   sc.stdin,
+		Stdout:  stdout,
+		Stderr:  stderr,
 	})
 	if err != nil {
 		err = fmt.Errorf("stderr: %s\nerror: %w", stderr, err)
 		return
 	}
 	return stdout.String(), nil
+}
+
+// command runs the script in its working directory. The env file, when given, is sourced and removed before the script
+// starts, and its values win over the inline ones.
+func (sc *script) command(scriptPath, envPath string) string {
+	inline, source := sc.env, ""
+	if envPath != "" {
+		if !strings.Contains(envPath, "/") {
+			envPath = "./" + envPath // `.` searches PATH for a name without a slash
+		}
+		inline = sc.env.without(sc.sensitiveEnv)
+		source = fmt.Sprintf(". %s && %s && ",
+			shellescape.Quote(envPath), shellescape.QuoteCommand([]string{"rm", "-f", envPath}))
+	}
+	return fmt.Sprintf(`{ %s && %s && %s%s %s ;}`,
+		shellescape.QuoteCommand([]string{"mkdir", "-p", sc.workdir}),
+		shellescape.QuoteCommand([]string{"cd", sc.workdir}),
+		source, inline.inline(), shellescape.QuoteCommand(append(sc.interpreter, scriptPath)),
+	)
 }
