@@ -5,12 +5,9 @@
 
 ### Bug Fixes
 
-* bounds ssh connection setup by the configured timeout ([3afd3e6](https://github.com/lentidas/terraform-provider-linux/commit/3afd3e6071678f59f3a925dd8a74390c486bd456))
-* bounds ssh connection setup by the configured timeout ([283660f](https://github.com/lentidas/terraform-provider-linux/commit/283660fc034a988b1d8a5a028dfb034303d68e10))
-* keeps setup failures out of the read result and bounds ssh work by its context ([03cb26b](https://github.com/lentidas/terraform-provider-linux/commit/03cb26bee71c1b8eac9410a799c311b8ab2425b8))
-* keeps setup failures out of the read result and bounds ssh work by its context ([5fd02a1](https://github.com/lentidas/terraform-provider-linux/commit/5fd02a1b3d032d3a6b8eb6d06f4e46b788b46789))
-* separates transport fails from script exits and reworks secrets ([fe7ad64](https://github.com/lentidas/terraform-provider-linux/commit/fe7ad64569aac44fd26b0c7319de65b54ddf0335))
-* separates transport fails from script exits and reworks secrets ([71d5813](https://github.com/lentidas/terraform-provider-linux/commit/71d5813764875d35357af2145d5d47fa2e1843d1))
+* bounds ssh connection setup by the configured timeout ([3afd3e6](https://github.com/lentidas/terraform-provider-linux/commit/3afd3e6071678f59f3a925dd8a74390c486bd456), [283660f](https://github.com/lentidas/terraform-provider-linux/commit/283660fc034a988b1d8a5a028dfb034303d68e10))
+* keeps setup failures out of the read result and bounds ssh work by its context ([03cb26b](https://github.com/lentidas/terraform-provider-linux/commit/03cb26bee71c1b8eac9410a799c311b8ab2425b8), [5fd02a1](https://github.com/lentidas/terraform-provider-linux/commit/5fd02a1b3d032d3a6b8eb6d06f4e46b788b46789))
+* separates transport fails from script exits and reworks secrets ([fe7ad64](https://github.com/lentidas/terraform-provider-linux/commit/fe7ad64569aac44fd26b0c7319de65b54ddf0335), [71d5813](https://github.com/lentidas/terraform-provider-linux/commit/71d5813764875d35357af2145d5d47fa2e1843d1))
 
 
 ### Miscellaneous Chores
