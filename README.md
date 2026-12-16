@@ -153,6 +153,12 @@ resource "linux_script" "install_package" {
 }
 ```
 
+### SSH connection timeout
+
+Set `timeout = "30s"` on the provider or a `provider_override` to limit the time spent establishing an SSH connection, including retries and any bastion hop. The default is `5m`. This does not limit the runtime of remote commands.
+
+On Windows, the timeout cannot interrupt a blocked operation in an SSH agent that does not expose a closable socket.
+
 ### Migrating from the upstream provider
 
 This fork is published as `lentidas/linux`. To move a configuration that used `telkomindonesia/linux`, change the `source` in `required_providers`, then replace the provider in the existing state before running `tofu init`, with no other operation running on that state. OpenTofu locks the state and keeps a backup. If your state is encrypted, pass the same variables or key configuration that you normally use.

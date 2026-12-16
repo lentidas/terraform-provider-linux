@@ -147,7 +147,7 @@ func parseConnectionInfo(s *terraform.InstanceState) (*connectionInfo, error) {
 // safeDuration returns either the parsed duration or a default value
 func safeDuration(dur string, defaultDur time.Duration) time.Duration {
 	d, err := time.ParseDuration(dur)
-	if err != nil {
+	if err != nil || d <= 0 {
 		log.Printf("Invalid duration '%s', using default of %s", dur, defaultDur)
 		return defaultDur
 	}
