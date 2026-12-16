@@ -163,3 +163,30 @@ func TestAccLinuxScriptFailedReadDoesNotLeakSensitiveEnvironment(t *testing.T) {
 		},
 	})
 }
+
+func TestAccLinuxScriptSensitiveEnvironmentReachesScript(t *testing.T) {
+	config := testAccHardeningConfig(t, `
+		resource "linux_script" "env_file" {
+		    provider = linux.test
+		    lifecycle_commands {
+		        create = "true"
+		        # The env file is uploaded next to the script, as "$0.env", and must be gone once the script runs.
+		        read   = "[ -e \"$0.env\" ] && echo leftover; printf '%%s|%%s' \"$TOKEN\" \"$BOTH\""
+		        delete = "true"
+		    }
+		    environment           = { BOTH = "public" }
+		    sensitive_environment = { TOKEN = "%[1]s", BOTH = "secret" }
+		}
+	`, testSecret)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:  testAccPreCheckConnection(t),
+		Providers: testAccProviders,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check:  resource.TestCheckResourceAttr("linux_script.env_file", attrScriptOutput, testSecret+"|secret"),
+			},
+		},
+	})
+}

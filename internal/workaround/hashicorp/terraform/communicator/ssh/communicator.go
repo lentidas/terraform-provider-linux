@@ -485,7 +485,7 @@ const scriptMode = "0700"
 func (c *Communicator) UploadScript(path string, input io.Reader) error {
 	reader := bufio.NewReader(input)
 	prefix, err := reader.Peek(2)
-	if err != nil {
+	if err != nil && err != io.EOF { // a body shorter than two bytes, such as `:`, has no shebang
 		return fmt.Errorf("Error reading script: %s", err)
 	}
 
@@ -501,7 +501,7 @@ func (c *Communicator) UploadScript(path string, input io.Reader) error {
 
 	var stdout, stderr bytes.Buffer
 	cmd := &remote.Cmd{
-		Command: fmt.Sprintf("chmod %s %s", scriptMode, path),
+		Command: fmt.Sprintf("chmod %s %s", scriptMode, shellQuote(path)),
 		Stdout:  &stdout,
 		Stderr:  &stderr,
 	}

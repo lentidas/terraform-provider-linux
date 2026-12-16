@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/terraform/communicator/remote"
 	"github.com/hashicorp/terraform/communicator/ssh"
 	"github.com/hashicorp/terraform/terraform"
+	cryptossh "golang.org/x/crypto/ssh"
 )
 
 var (
@@ -95,6 +96,20 @@ func connectSSH(ctx context.Context, comm *ssh.Communicator) error {
 		case <-timer.C:
 		}
 	}
+}
+
+// exitStatus reports the status of a command that ran to its end. The communicator also reports a broken connection or
+// a session closed without a status as a remote.ExitError, but those say nothing about the command and its effects.
+func exitStatus(err error) (status int, exited bool) {
+	var exitErr *remote.ExitError
+	if !errors.As(err, &exitErr) {
+		return 0, false
+	}
+	var sshExit *cryptossh.ExitError
+	if exitErr.Err != nil && !errors.As(exitErr.Err, &sshExit) {
+		return 0, false
+	}
+	return exitErr.ExitStatus, true
 }
 
 func (l *linux) exec(ctx context.Context, cmd *remote.Cmd) (err error) {
@@ -186,8 +201,7 @@ func (l *linux) getPermission(ctx context.Context, path string) (p permission, e
 	// Only ENOENT means absence; other stat failures must not cause Terraform to forget a managed resource.
 	cmd := "LC_ALL=C " + shellescape.QuoteCommand([]string{"stat", "-c", "%u %g %a", "--", path})
 	err = l.exec(ctx, &remote.Cmd{Command: cmd, Stdout: stdout, Stderr: stderr})
-	var exitError *remote.ExitError
-	if errors.As(err, &exitError) && exitError.ExitStatus == 1 &&
+	if status, exited := exitStatus(err); exited && status == 1 &&
 		strings.HasSuffix(stderr.String(), ": No such file or directory\n") {
 		err = errPathNotExist
 		return
@@ -233,9 +247,11 @@ func pathFree(quotedPath string) string {
 }
 
 func (l *linux) reservePath(ctx context.Context, path string) (err error) {
-	var exitError *remote.ExitError
 	cmd := pathFree(shellescape.Quote(path))
-	if err = l.exec(ctx, &remote.Cmd{Command: cmd}); errors.As(err, &exitError) {
+	if err = l.exec(ctx, &remote.Cmd{Command: cmd}); err != nil {
+		if _, exited := exitStatus(err); !exited {
+			return err
+		}
 		return fmt.Errorf("path '%s' exist", path)
 	}
 	return

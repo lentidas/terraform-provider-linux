@@ -2,7 +2,6 @@ package linux
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -10,7 +9,6 @@ import (
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform/communicator/remote"
 	"github.com/spf13/cast"
 )
 
@@ -74,8 +72,8 @@ var schemaScriptResource = map[string]*schema.Schema{
 				attrScriptLifecycleCommandRead: {
 					Description: "Commands executed in the read phase and after `create` or `update`. Their standard " +
 						"output is recorded in `output`, and a change in it triggers an update or a recreation. If they " +
-						"fail, the resource is considered absent and is planned for recreation, and in that case " +
-						"`delete` is not executed. Before applying, either accept that the resource is gone, fix the " +
+						"exit with a nonzero status, the resource is considered absent and is planned for recreation, and " +
+						"in that case `delete` is not executed. A lost connection fails the refresh instead. Before applying, either accept that the resource is gone, fix the " +
 						"host so the commands succeed, or update them. They should not write anything, or at least be " +
 						"safe to retry.",
 					Type:     schema.TypeString,
@@ -118,9 +116,9 @@ var schemaScriptResource = map[string]*schema.Schema{
 		Description: "Like `environment`, but marked sensitive so Terraform hides the values in its output. On a " +
 			"duplicate name, the value defined here wins. The provider keeps the values out of its own logs, error " +
 			"messages and the internal `__faulty_output__` and `__dirty_output__` attributes; the map itself is " +
-			"stored in state, marked sensitive. They are still part of the command line executed on the host, " +
-			"where other local users can see them in the process list while a lifecycle command runs, and a " +
-			"command that prints them can expose them in `output`.",
+			"stored in state, marked sensitive. On the host, they are uploaded next to the script in a file " +
+			"readable by the connecting user only, which is sourced and removed just before the script starts, so " +
+			"they never appear on a command line. A command that prints them can still expose them in `output`.",
 		Type:      schema.TypeMap,
 		Optional:  true,
 		Elem:      schema.TypeString,
@@ -229,6 +227,12 @@ func (h handlerScriptResource) changedAttrInternal(rd haschange) (changed []stri
 	return h.changed(rd, h.attrInternal())
 }
 
+// readChanged tells whether the output of `read` may change. The interpreter runs `read` too, so it counts.
+func (h handlerScriptResource) readChanged(rd haschange) bool {
+	return rd.HasChange(attrScriptLifecycleCommands+".0."+attrScriptLifecycleCommandRead) ||
+		rd.HasChange(attrScriptInterpreter)
+}
+
 func (h handlerScriptResource) setNewComputed(rd *schema.ResourceDiff) (err error) {
 	for k := range h.attrOutputs() {
 		err = rd.SetNewComputed(k) // assume all computed value will changedAttrInputs
@@ -279,7 +283,7 @@ func (h handlerScriptResource) Read(ctx context.Context, rd *schema.ResourceData
 		return diag.FromErr(err)
 	}
 	err = h.read(ctx, rd, l)
-	if errExit := (*remote.ExitError)(nil); errors.As(err, &errExit) {
+	if _, exited := exitStatus(err); exited {
 		_ = rd.Set(attrScriptFaultyOutput, fmt.Sprintf("Faulty output produced:\n\n%s", err))
 		return
 	}
@@ -338,7 +342,7 @@ func (h handlerScriptResource) UpdateCommands(ctx context.Context, rd *schema.Re
 		return diag.FromErr(err)
 	}
 
-	if rd.HasChange(attrScriptLifecycleCommands + ".0." + attrScriptLifecycleCommandRead) {
+	if h.readChanged(rd) {
 		err := h.read(ctx, rd, l)
 		if err != nil {
 			_ = h.restoreOldResourceData(rd, nil)
@@ -398,7 +402,7 @@ func (h handlerScriptResource) CustomizeDiff(c context.Context, rd *schema.Resou
 				strings.Join(cmd, ","), strings.Join(fbd, ","))
 		}
 
-		if rd.HasChange(attrScriptLifecycleCommands + ".0." + attrScriptLifecycleCommandRead) {
+		if h.readChanged(rd) {
 			_ = h.setNewComputed(rd) // assume all computed will change
 		}
 		return // updated commands. let Update handle it.
