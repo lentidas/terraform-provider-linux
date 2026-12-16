@@ -306,3 +306,20 @@ func testReadPool(t *testing.T, respond func(string) (string, string, int)) *lin
 	}()
 	return &linuxPool{def: l, pool: make(map[string]*linux)}
 }
+
+func TestLockGivesUpWhenContextEnds(t *testing.T) {
+	l := &linux{}
+	unlock, err := l.lock(t.Context())
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	_, err = l.lock(ctx)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+
+	unlock()
+	// The abandoned waiter takes and releases the lock, which must stay usable.
+	again, err := l.lock(t.Context())
+	require.NoError(t, err)
+	again()
+}

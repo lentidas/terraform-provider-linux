@@ -34,6 +34,11 @@ type linux struct {
 	commErr   error
 	commOnce  sync.Once
 	commMutex sync.Mutex
+
+	// Forwards live on their own connection, so cancelling a command, which closes its connection, leaves them up.
+	fwdComm *ssh.Communicator
+	fwdErr  error
+	fwdOnce sync.Once
 }
 
 func (l *linux) Equal(li *linux) (eq bool) {
@@ -50,21 +55,43 @@ func (l *linux) Equal(li *linux) (eq bool) {
 }
 
 func (l *linux) communicator(ctx context.Context) (*ssh.Communicator, error) {
-	l.commOnce.Do(func() {
-		l.comm, l.commErr = ssh.NewNoPty(&terraform.InstanceState{Ephemeral: terraform.EphemeralState{
-			ConnInfo: l.connInfo,
-		}})
-		if l.commErr != nil {
-			return
-		}
-		l.commErr = connectSSH(ctx, l.comm)
-		if l.commErr != nil {
-			l.commErr = errors.Join(l.commErr, l.comm.Disconnect())
-			l.comm = nil
-		}
-	})
-
+	l.commOnce.Do(func() { l.comm, l.commErr = l.connect(ctx) })
 	return l.comm, l.commErr
+}
+
+func (l *linux) forwardCommunicator(ctx context.Context) (*ssh.Communicator, error) {
+	l.fwdOnce.Do(func() { l.fwdComm, l.fwdErr = l.connect(ctx) })
+	return l.fwdComm, l.fwdErr
+}
+
+func (l *linux) connect(ctx context.Context) (*ssh.Communicator, error) {
+	comm, err := ssh.NewNoPty(&terraform.InstanceState{Ephemeral: terraform.EphemeralState{ConnInfo: l.connInfo}})
+	if err != nil {
+		return nil, err
+	}
+	if err := connectSSH(ctx, comm); err != nil {
+		return nil, errors.Join(err, comm.Disconnect())
+	}
+	return comm, nil
+}
+
+// lock waits for the communicator until ctx ends, so an operation stuck on the host cannot hold up a bounded one.
+func (l *linux) lock(ctx context.Context) (unlock func(), err error) {
+	locked := make(chan struct{})
+	go func() {
+		l.commMutex.Lock()
+		close(locked)
+	}()
+	select {
+	case <-locked:
+		return l.commMutex.Unlock, nil
+	case <-ctx.Done():
+		go func() {
+			<-locked
+			l.commMutex.Unlock()
+		}()
+		return nil, ctx.Err()
+	}
 }
 
 func connectSSH(ctx context.Context, comm *ssh.Communicator) error {
@@ -113,39 +140,48 @@ func exitStatus(err error) (status int, exited bool) {
 }
 
 func (l *linux) exec(ctx context.Context, cmd *remote.Cmd) (err error) {
-	l.commMutex.Lock()
-	defer l.commMutex.Unlock()
+	unlock, err := l.lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 
 	c, err := l.communicator(ctx)
 	if err != nil {
 		return
 	}
-	if err = c.Start(cmd); err != nil {
+	if err = c.StartContext(ctx, cmd); err != nil {
 		return
 	}
 	return cmd.Wait()
 }
 
 func (l *linux) upload(ctx context.Context, path string, input io.Reader) (err error) {
-	l.commMutex.Lock()
-	defer l.commMutex.Unlock()
+	unlock, err := l.lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 
 	c, err := l.communicator(ctx)
 	if err != nil {
 		return
 	}
-	return c.Upload(path, input)
+	return c.UploadContext(ctx, path, input)
 }
 
 func (l *linux) uploadScript(ctx context.Context, path string, input io.Reader) (err error) {
-	l.commMutex.Lock()
-	defer l.commMutex.Unlock()
+	unlock, err := l.lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 
 	c, err := l.communicator(ctx)
 	if err != nil {
 		return
 	}
-	return c.UploadScript(path, input)
+	return c.UploadScriptContext(ctx, path, input)
 }
 
 func (l *linux) scriptPath(ctx context.Context) string {
@@ -302,7 +338,7 @@ func (l *linux) remove(ctx context.Context, path, recyclePath string) (err error
 }
 
 func (l *linux) lforwardTCP(ctx context.Context, local string, remote string) (err error) {
-	comm, err := l.communicator(ctx)
+	comm, err := l.forwardCommunicator(ctx)
 	if err != nil {
 		return err
 	}

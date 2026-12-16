@@ -4,15 +4,22 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"al.essio.dev/pkg/shellescape"
+	"github.com/google/uuid"
 	"github.com/hashicorp/terraform/communicator/remote"
 )
+
+const scriptStartedMarker = "__LENTIDAS_LINUX_SCRIPT_STARTED__"
+
+const scriptCleanupTimeout = 10 * time.Second
 
 type env map[string]string
 
@@ -83,6 +90,40 @@ type script struct {
 	stdin io.Reader
 }
 
+type scriptExitError struct {
+	err     error
+	message string
+}
+
+func (e *scriptExitError) Error() string { return e.message }
+func (e *scriptExitError) Unwrap() error { return e.err }
+
+// scriptCleanupError reports the temporary files that could not be removed from the host. When it is the whole error
+// of exec, the script itself succeeded.
+type scriptCleanupError struct{ errs []error }
+
+func (e *scriptCleanupError) Error() string { return errors.Join(e.errs...).Error() }
+
+func (e *scriptCleanupError) Unwrap() []error { return e.errs }
+
+// splitCleanupError separates the failure to clean up after a successful script, which must not undo the script's
+// outcome, from the failures that do.
+func splitCleanupError(err error) (cleanup, failure error) {
+	if cleanupErr, ok := err.(*scriptCleanupError); ok {
+		return cleanupErr, nil
+	}
+	return nil, err
+}
+
+func redact(s string, secrets map[string]string) string {
+	for _, secret := range secrets {
+		if secret != "" {
+			s = strings.ReplaceAll(s, secret, "***")
+		}
+	}
+	return s
+}
+
 func (sc *script) scriptForUpload() (io.Reader, error) {
 	if len(sc.interpreter) == 0 {
 		return strings.NewReader(sc.body), nil
@@ -126,14 +167,49 @@ func (sc *script) exec(ctx context.Context) (res string, err error) {
 	if err != nil {
 		return
 	}
-	defer func() { _ = sc.l.remove(ctx, path, "") }()
+	envDir := ""
+	defer func() {
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), scriptCleanupTimeout)
+		defer cancel()
+		var cleanupErrs []error
+		if envDir != "" {
+			if cleanupErr := sc.l.remove(cleanupCtx, envDir, ""); cleanupErr != nil {
+				cleanupErrs = append(cleanupErrs,
+					fmt.Errorf("remove sensitive environment staging directory: %w", cleanupErr))
+			}
+		}
+		if cleanupErr := sc.l.remove(cleanupCtx, path, ""); cleanupErr != nil {
+			cleanupErrs = append(cleanupErrs, fmt.Errorf("remove temporary script: %w", cleanupErr))
+		}
+		if len(cleanupErrs) == 0 {
+			return
+		}
+		cleanup := &scriptCleanupError{errs: cleanupErrs}
+		if err == nil {
+			err = cleanup
+		} else {
+			err = errors.Join(err, cleanup)
+		}
+	}()
 
 	// Sensitive values travel in a private file instead of the command line, where the process list would show them.
 	var envPath string
 	if len(sc.sensitiveEnv) > 0 {
-		envPath = path + ".env"
-		defer func() { _ = sc.l.remove(ctx, envPath, "") }()
+		id, idErr := uuid.NewRandom()
+		if idErr != nil {
+			err = fmt.Errorf("create sensitive environment staging path: %w", idErr)
+			return
+		}
+		candidateDir := path + ".env-" + id.String()
+		mkdir := shellescape.QuoteCommand([]string{"mkdir", "-m", "700", "--", candidateDir})
+		if err = sc.l.exec(ctx, &remote.Cmd{Command: mkdir}); err != nil {
+			err = fmt.Errorf("create sensitive environment staging directory: %w", err)
+			return
+		}
+		envDir = candidateDir
+		envPath = envDir + "/environment"
 		if err = sc.l.upload(ctx, envPath, strings.NewReader(sc.sensitiveEnv.exports())); err != nil {
+			err = fmt.Errorf("upload sensitive environment file: %w", err)
 			return
 		}
 	}
@@ -146,7 +222,15 @@ func (sc *script) exec(ctx context.Context) (res string, err error) {
 		Stderr:  stderr,
 	})
 	if err != nil {
-		err = fmt.Errorf("stderr: %s\nerror: %w", stderr, err)
+		status, exited := exitStatus(err)
+		stderrText := redact(strings.ReplaceAll(stderr.String(), scriptStartedMarker, ""), sc.sensitiveEnv)
+		err = fmt.Errorf("stderr: %s\nerror: %w", stderrText, err)
+		if exited && strings.Contains(stderr.String(), scriptStartedMarker) {
+			err = &scriptExitError{
+				err:     err,
+				message: fmt.Sprintf("stderr: %s\nerror: script exited with status %d", stderrText, status),
+			}
+		}
 		return
 	}
 	return stdout.String(), nil
@@ -161,12 +245,39 @@ func (sc *script) command(scriptPath, envPath string) string {
 			envPath = "./" + envPath // `.` searches PATH for a name without a slash
 		}
 		inline = sc.env.without(sc.sensitiveEnv)
-		source = fmt.Sprintf(". %s && %s && ",
-			shellescape.Quote(envPath), shellescape.QuoteCommand([]string{"rm", "-f", envPath}))
+		source = fmt.Sprintf(". %s && /bin/rm -f -- %s && ",
+			shellescape.Quote(envPath), shellescape.Quote(envPath))
 	}
-	return fmt.Sprintf(`{ %s && %s && %s%s %s ;}`,
+	checkInterpreter := func(executable string) string {
+		if strings.Contains(executable, "/") {
+			return fmt.Sprintf("[ -x %s ]", shellescape.Quote(executable))
+		}
+		check := fmt.Sprintf("command -v -- %s >/dev/null 2>&1", shellescape.Quote(executable))
+		if inline.inline() != "" {
+			return inline.inline() + " " + check
+		}
+		return check
+	}
+
+	command := []string{scriptPath}
+	check := "/bin/sh"
+	if len(sc.interpreter) > 0 {
+		command = append(sc.interpreter, scriptPath)
+		check = sc.interpreter[0]
+	} else if strings.HasPrefix(sc.body, "#!") {
+		shebang := strings.SplitN(sc.body, "\n", 2)[0]
+		if fields := strings.Fields(strings.TrimPrefix(shebang, "#!")); len(fields) > 0 {
+			check = fields[0]
+		}
+	}
+	preflight := checkInterpreter(check)
+	run := shellescape.QuoteCommand(command)
+	if inlineEnv := inline.inline(); inlineEnv != "" {
+		run = inlineEnv + " " + run
+	}
+	return fmt.Sprintf(`{ %s && %s && ( %s%s && printf '%%s\n' '%s' >&2 && %s ) ;}`,
 		shellescape.QuoteCommand([]string{"mkdir", "-p", sc.workdir}),
 		shellescape.QuoteCommand([]string{"cd", sc.workdir}),
-		source, inline.inline(), shellescape.QuoteCommand(append(sc.interpreter, scriptPath)),
+		source, preflight, scriptStartedMarker, run,
 	)
 }

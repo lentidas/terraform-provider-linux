@@ -155,7 +155,7 @@ resource "linux_script" "install_package" {
 
 ### SSH connection timeout
 
-Set `timeout = "30s"` on the provider or a `provider_override` to limit the time spent establishing an SSH connection, including retries and any bastion hop. The default is `5m`. This does not limit the runtime of remote commands.
+Set `timeout = "30s"` on the provider or a `provider_override` to limit the time spent establishing an SSH connection, including local Unix SSH-agent setup, retries, reconnects and any bastion hop. The default is `5m`. Cancelling an operation also interrupts a reconnect. This does not limit the runtime of remote commands.
 
 On Windows, the timeout cannot interrupt a blocked operation in an SSH agent that does not expose a closable socket.
 

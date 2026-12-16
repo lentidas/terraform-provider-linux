@@ -18,7 +18,7 @@ func scriptReadFixture(t *testing.T, env map[string]interface{}) (*schema.Resour
 		case strings.HasPrefix(command, "scp "):
 			return scpAck, "", 0
 		case isScriptRun(command):
-			return "", "script failed", 1
+			return "", scriptStartedMarker + "\nscript failed", 1
 		}
 		return "", "", 0
 	})
@@ -46,13 +46,13 @@ func TestScriptSensitiveEnvironmentIsNotDisclosed(t *testing.T) {
 		require.NotContains(t, rd.Get(attrScriptDirtyOutput), testSecret)
 		require.NotContains(t, rd.Get(attrScriptOutput), testSecret)
 		require.False(t, containsAny(commands(), testSecret), "the value must not be on any command line")
-		require.True(t, containsAny(commands(), ".sh.env && rm -f "), "the script sources the value from a file")
+		require.True(t, containsAny(commands(), "&& /bin/rm -f -- "), "the script removes the sourced file before running")
 		run, removed := -1, -1
 		for i, c := range commands() {
 			switch {
 			case isScriptRun(c):
 				run = i
-			case strings.HasSuffix(c, ".sh.env ;}") && strings.Contains(c, "rm -rf "):
+			case strings.Contains(c, ".env-") && strings.Contains(c, "rm -rf "):
 				removed = i
 			}
 		}

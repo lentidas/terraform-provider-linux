@@ -2,6 +2,7 @@ package linux
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -73,7 +74,11 @@ var schemaScriptResource = map[string]*schema.Schema{
 					Description: "Commands executed in the read phase and after `create` or `update`. Their standard " +
 						"output is recorded in `output`, and a change in it triggers an update or a recreation. If they " +
 						"exit with a nonzero status, the resource is considered absent and is planned for recreation, and " +
-						"in that case `delete` is not executed. A lost connection fails the refresh instead. Before applying, either accept that the resource is gone, fix the " +
+						"in that case `delete` is not executed. Setup failures and lost connections fail the refresh instead. " +
+						"Any nonzero status counts, including one from a launcher or interpreter that failed before " +
+						"running the commands, such as `sudo -n` without a usable password or a script on a `noexec` " +
+						"mount, so read the plan before applying it. Before applying, either accept that the " +
+						"resource is gone, fix the " +
 						"host so the commands succeed, or update them. They should not write anything, or at least be " +
 						"safe to retry.",
 					Type:     schema.TypeString,
@@ -116,9 +121,10 @@ var schemaScriptResource = map[string]*schema.Schema{
 		Description: "Like `environment`, but marked sensitive so Terraform hides the values in its output. On a " +
 			"duplicate name, the value defined here wins. The provider keeps the values out of its own logs, error " +
 			"messages and the internal `__faulty_output__` and `__dirty_output__` attributes; the map itself is " +
-			"stored in state, marked sensitive. On the host, they are uploaded next to the script in a file " +
-			"readable by the connecting user only, which is sourced and removed just before the script starts, so " +
-			"they never appear on a command line. A command that prints them can still expose them in `output`.",
+			"stored in state, marked sensitive. On the host, they are uploaded to an exclusive `0700` directory next " +
+			"to the script in a `0600` file, which is sourced and removed just before the script starts, so they never " +
+			"appear on a command line. A failure to remove the directory is reported as a warning once the commands " +
+			"succeeded, and as an error otherwise. A command that prints them can still expose them in `output`.",
 		Type:      schema.TypeMap,
 		Optional:  true,
 		Elem:      schema.TypeString,
@@ -263,13 +269,27 @@ func (h handlerScriptResource) newScript(rd *schema.ResourceData, l *linux, attr
 func (h handlerScriptResource) read(ctx context.Context, rd *schema.ResourceData, l *linux) (err error) {
 	sc := h.newScript(rd, l, attrScriptLifecycleCommandRead)
 	res, err := sc.exec(ctx)
-	if err != nil {
-		return
+	if _, failure := splitCleanupError(err); failure != nil {
+		return failure
 	}
-	if err = rd.Set(attrScriptOutput, res); err != nil {
-		return
+	if setErr := rd.Set(attrScriptOutput, res); setErr != nil {
+		return setErr
 	}
-	return
+	return err
+}
+
+// cleanupWarning turns a failure to remove temporary files after a successful script into a warning, so the outcome
+// of the script is kept.
+func cleanupWarning(err error) (warnings diag.Diagnostics, failure error) {
+	cleanup, failure := splitCleanupError(err)
+	if cleanup != nil {
+		warnings = diag.Diagnostics{{
+			Severity: diag.Warning,
+			Summary:  "Could not remove temporary files from the host",
+			Detail:   cleanup.Error(),
+		}}
+	}
+	return warnings, failure
 }
 
 func (h handlerScriptResource) Read(ctx context.Context, rd *schema.ResourceData, meta interface{}) (d diag.Diagnostics) {
@@ -282,18 +302,26 @@ func (h handlerScriptResource) Read(ctx context.Context, rd *schema.ResourceData
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	err = h.read(ctx, rd, l)
-	if _, exited := exitStatus(err); exited {
+	warnings, err := cleanupWarning(h.read(ctx, rd, l))
+	d = append(d, warnings...)
+	var cleanupErr *scriptCleanupError
+	if errors.As(err, &cleanupErr) {
+		return append(d, diag.FromErr(err)...)
+	}
+	var scriptErr *scriptExitError
+	if errors.As(err, &scriptErr) {
 		_ = rd.Set(attrScriptFaultyOutput, fmt.Sprintf("Faulty output produced:\n\n%s", err))
 		return
 	}
 	if err != nil {
-		return diag.FromErr(err)
+		return append(d, diag.FromErr(err)...)
 	}
 
 	new := cast.ToString(rd.Get(attrScriptOutput))
 	if old != new {
-		_ = rd.Set(attrScriptDirtyOutput, fmt.Sprintf("Dirty output detected:\n\n%s", new))
+		// The diagnostic is shown in plans, so it must not carry the values that were meant to stay out of them.
+		sensitive := cast.ToStringMapString(rd.Get(attrScriptSensitiveEnvironment))
+		_ = rd.Set(attrScriptDirtyOutput, fmt.Sprintf("Dirty output detected:\n\n%s", redact(new, sensitive)))
 	}
 
 	return
@@ -305,18 +333,23 @@ func (h handlerScriptResource) Create(ctx context.Context, rd *schema.ResourceDa
 		return diag.FromErr(err)
 	}
 	sc := h.newScript(rd, l, attrScriptLifecycleCommandCreate)
-	if _, err := sc.exec(ctx); err != nil {
-		return diag.FromErr(err)
-	}
-
-	id, err := uuid.NewRandom()
+	_, err = sc.exec(ctx)
+	warnings, err := cleanupWarning(err)
 	if err != nil {
 		return diag.FromErr(err)
 	}
+	d = append(d, warnings...)
+
+	id, err := uuid.NewRandom()
+	if err != nil {
+		return append(d, diag.FromErr(err)...)
+	}
 	rd.SetId(id.String())
 
-	if err := h.read(ctx, rd, l); err != nil {
-		return diag.FromErr(err)
+	warnings, err = cleanupWarning(h.read(ctx, rd, l))
+	d = append(d, warnings...)
+	if err != nil {
+		return append(d, diag.FromErr(err)...)
 	}
 	return
 }
@@ -343,10 +376,11 @@ func (h handlerScriptResource) UpdateCommands(ctx context.Context, rd *schema.Re
 	}
 
 	if h.readChanged(rd) {
-		err := h.read(ctx, rd, l)
+		warnings, err := cleanupWarning(h.read(ctx, rd, l))
+		d = append(d, warnings...)
 		if err != nil {
 			_ = h.restoreOldResourceData(rd, nil)
-			return diag.FromErr(err)
+			return append(d, diag.FromErr(err)...)
 		}
 	}
 
@@ -365,13 +399,18 @@ func (h handlerScriptResource) Update(ctx context.Context, rd *schema.ResourceDa
 	sc := h.newScript(rd, l, attrScriptLifecycleCommandUpdate)
 	oldOutput := cast.ToString(rd.Get(attrScriptOutput))
 	sc.stdin = strings.NewReader(oldOutput)
-	if _, err := sc.exec(ctx); err != nil {
+	_, err = sc.exec(ctx)
+	warnings, err := cleanupWarning(err)
+	if err != nil {
 		_ = h.restoreOldResourceData(rd, nil)
 		return diag.FromErr(err)
 	}
+	d = append(d, warnings...)
 
-	if err := h.read(ctx, rd, l); err != nil {
-		return diag.FromErr(err)
+	warnings, err = cleanupWarning(h.read(ctx, rd, l))
+	d = append(d, warnings...)
+	if err != nil {
+		return append(d, diag.FromErr(err)...)
 	}
 	return
 }
@@ -385,10 +424,12 @@ func (h handlerScriptResource) Delete(ctx context.Context, rd *schema.ResourceDa
 		return diag.FromErr(err)
 	}
 	sc := h.newScript(rd, l, attrScriptLifecycleCommandDelete)
-	if _, err := sc.exec(ctx); err != nil {
+	_, err = sc.exec(ctx)
+	warnings, err := cleanupWarning(err)
+	if err != nil {
 		return diag.FromErr(err)
 	}
-	return
+	return warnings
 }
 
 func (h handlerScriptResource) CustomizeDiff(c context.Context, rd *schema.ResourceDiff, meta interface{}) (err error) {

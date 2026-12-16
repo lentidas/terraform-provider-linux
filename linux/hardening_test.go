@@ -170,8 +170,8 @@ func TestAccLinuxScriptSensitiveEnvironmentReachesScript(t *testing.T) {
 		    provider = linux.test
 		    lifecycle_commands {
 		        create = "true"
-		        # The env file is uploaded next to the script, as "$0.env", and must be gone once the script runs.
-		        read   = "[ -e \"$0.env\" ] && echo leftover; printf '%%s|%%s' \"$TOKEN\" \"$BOTH\""
+		        # The private file must be gone before the script runs, while its directory stays private until cleanup.
+		        read   = "found=0; for envdir in \"$0\".env-*; do if [ -d \"$envdir\" ]; then found=1; [ ! -e \"$envdir/environment\" ] || exit 1; [ \"$(stat -c %%a \"$envdir\")\" = 700 ] || exit 1; fi; done; [ \"$found\" = 1 ] || exit 1; printf '%%s|%%s' \"$TOKEN\" \"$BOTH\""
 		        delete = "true"
 		    }
 		    environment           = { BOTH = "public" }
