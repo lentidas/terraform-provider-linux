@@ -1,10 +1,12 @@
 package ssh
 
 import (
+	"context"
 	"net"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform/terraform"
 	"golang.org/x/crypto/ssh"
@@ -80,7 +82,7 @@ func TestPrepareSSHConfig_bastionVerifiesBastionHostKey(t *testing.T) {
 
 	connect := func(t *testing.T, hostKey, bastionHostKey string) error {
 		t.Helper()
-		cfg, err := prepareSSHConfig(&connectionInfo{
+		info := &connectionInfo{
 			User:           "user",
 			Host:           "127.0.0.1",
 			Port:           22,
@@ -89,15 +91,16 @@ func TestPrepareSSHConfig_bastionVerifiesBastionHostKey(t *testing.T) {
 			BastionPort:    port,
 			BastionUser:    "user",
 			BastionHostKey: bastionHostKey,
-		})
+		}
+		cfg, err := prepareSSHConfig(info)
 		if err != nil {
 			t.Fatal(err)
 		}
-		conn, err := cfg.connection()
-		if conn != nil {
-			conn.Close()
-		}
-		return err
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		comm := &Communicator{connInfo: info, config: cfg}
+		defer comm.Disconnect()
+		return comm.ConnectContext(ctx, nil)
 	}
 
 	t.Run("wrong bastion pin is rejected", func(t *testing.T) {

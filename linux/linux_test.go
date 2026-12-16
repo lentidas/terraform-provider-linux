@@ -16,6 +16,8 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	sshcomm "github.com/hashicorp/terraform/communicator/ssh"
+	"github.com/hashicorp/terraform/terraform"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/ssh"
 )
@@ -37,6 +39,56 @@ var testAccOverridenProvider = tfmap{
 	attrProviderUser:     `"something"`,
 	attrProviderPassword: `"else"`,
 	attrProviderTimeout:  "1",
+}
+
+func TestSSHConnectionTimeout(t *testing.T) {
+	for _, name := range []string{"refused", "stalled handshake", "stalled bastion handshake"} {
+		t.Run(name, func(t *testing.T) {
+			listener, err := net.Listen("tcp", "127.0.0.1:0")
+			require.NoError(t, err)
+			host, port, err := net.SplitHostPort(listener.Addr().String())
+			require.NoError(t, err)
+
+			var peerClosed chan error
+			if name != "refused" {
+				defer listener.Close()
+				peerClosed = make(chan error, 1)
+				go func() {
+					conn, err := listener.Accept()
+					if err == nil {
+						defer conn.Close()
+						_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+						_, err = io.Copy(io.Discard, conn)
+					}
+					peerClosed <- err
+				}()
+			} else {
+				require.NoError(t, listener.Close())
+			}
+
+			l := &linux{connInfo: map[string]string{
+				"host": host, "port": port, "user": "test", "agent": "false", "timeout": "100ms",
+			}}
+			if name == "stalled bastion handshake" {
+				l.connInfo["bastion_host"] = host
+				l.connInfo["bastion_port"] = port
+			}
+			t.Cleanup(func() {
+				if l.comm != nil {
+					_ = l.comm.Disconnect()
+				}
+			})
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+			start := time.Now()
+			_, err = l.communicator(ctx)
+			require.ErrorIs(t, err, context.DeadlineExceeded)
+			require.Less(t, time.Since(start), 750*time.Millisecond)
+			if peerClosed != nil {
+				require.NoError(t, <-peerClosed)
+			}
+		})
+	}
 }
 
 func testAccInit() {
@@ -75,9 +127,14 @@ func testAccPreCheckConnection(t *testing.T) func() {
 			attrProviderHost: strings.ReplaceAll(testAccProvider[attrProviderHost], `"`, ``),
 			attrProviderPort: testAccProvider[attrProviderPort],
 		}
-		err := (&linux{connInfo: conf}).init(context.Background())
+		comm, err := sshcomm.NewNoPty(&terraform.InstanceState{Ephemeral: terraform.EphemeralState{ConnInfo: conf}})
+		require.NoError(t, err)
+		defer comm.Disconnect()
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		err = comm.ConnectContext(ctx, nil)
 		var errNet net.Error
-		if errors.As(err, &errNet) {
+		if ctx.Err() != nil || errors.As(err, &errNet) {
 			t.Fatalf("ssh connection should be available: %v", err)
 		}
 	}

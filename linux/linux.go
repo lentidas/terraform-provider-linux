@@ -15,7 +15,6 @@ import (
 
 	"al.essio.dev/pkg/shellescape"
 	"github.com/google/uuid"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform/communicator/remote"
 	"github.com/hashicorp/terraform/communicator/ssh"
@@ -49,40 +48,53 @@ func (l *linux) Equal(li *linux) (eq bool) {
 	return true
 }
 
-func (l *linux) init(ctx context.Context) error {
-	l.comm, l.commErr = ssh.NewNoPty(&terraform.InstanceState{Ephemeral: terraform.EphemeralState{
-		ConnInfo: l.connInfo,
-	}})
-	if l.commErr != nil {
-		return l.commErr
-	}
-
-	l.commErr = l.comm.Connect(nil)
-	return l.commErr
-}
-
 func (l *linux) communicator(ctx context.Context) (*ssh.Communicator, error) {
 	l.commOnce.Do(func() {
-		err := resource.RetryContext(ctx, 5*time.Minute, func() *resource.RetryError {
-			var errNet net.Error
-			switch err := l.init(ctx); {
-			default:
-				return nil
-
-			case errors.As(err, &errNet):
-				return resource.RetryableError(errNet)
-
-			case err != nil:
-				return resource.NonRetryableError(err)
-			}
-		})
-
-		if l.commErr == nil {
-			l.commErr = err
+		l.comm, l.commErr = ssh.NewNoPty(&terraform.InstanceState{Ephemeral: terraform.EphemeralState{
+			ConnInfo: l.connInfo,
+		}})
+		if l.commErr != nil {
+			return
+		}
+		l.commErr = connectSSH(ctx, l.comm)
+		if l.commErr != nil {
+			l.commErr = errors.Join(l.commErr, l.comm.Disconnect())
+			l.comm = nil
 		}
 	})
 
 	return l.comm, l.commErr
+}
+
+func connectSSH(ctx context.Context, comm *ssh.Communicator) error {
+	ctx, cancel := context.WithTimeout(ctx, comm.Timeout())
+	defer cancel()
+
+	var lastErr error
+	for delay := 500 * time.Millisecond; ; delay = min(2*delay, 10*time.Second) {
+		if err := ctx.Err(); err != nil {
+			if lastErr == nil {
+				return fmt.Errorf("SSH connection setup: %w", err)
+			}
+			return fmt.Errorf("SSH connection setup: %w (last attempt: %v)", err, lastErr)
+		}
+
+		lastErr = comm.ConnectContext(ctx, nil)
+		if lastErr == nil {
+			return nil
+		}
+		var networkErr net.Error
+		if ctx.Err() == nil && !errors.As(lastErr, &networkErr) {
+			return lastErr
+		}
+
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+		case <-timer.C:
+		}
+	}
 }
 
 func (l *linux) exec(ctx context.Context, cmd *remote.Cmd) (err error) {

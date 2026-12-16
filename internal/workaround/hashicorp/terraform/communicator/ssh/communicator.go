@@ -18,7 +18,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hashicorp/errwrap"
 	"github.com/hashicorp/terraform/communicator/remote"
 	"github.com/hashicorp/terraform/terraform"
 	"golang.org/x/crypto/ssh"
@@ -65,7 +64,7 @@ type sshConfig struct {
 	// connection returns a new connection. The current connection
 	// in use will be closed as part of the Close method, or in the
 	// case an error occurs.
-	connection func() (net.Conn, error)
+	connection func(context.Context, func(net.Conn)) (net.Conn, error)
 
 	// noPty, if true, will not request a pty from the remote end.
 	noPty bool
@@ -117,11 +116,28 @@ func New(s *terraform.InstanceState) (*Communicator, error) {
 }
 
 // Connect implementation of communicator.Communicator interface
-func (c *Communicator) Connect(o terraform.UIOutput) (err error) {
+func (c *Communicator) Connect(o terraform.UIOutput) error {
+	timeout := c.Timeout()
+	if timeout == 0 {
+		timeout = DefaultTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	return c.ConnectContext(ctx, o)
+}
+
+// ConnectContext establishes the connection within the caller's setup budget.
+func (c *Communicator) ConnectContext(ctx context.Context, o terraform.UIOutput) (err error) {
 	// Grab a lock so we can modify our internal attributes
 	c.lock.Lock()
 	defer c.lock.Unlock()
 
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if c.cancelKeepAlive != nil {
+		c.cancelKeepAlive()
+	}
 	if c.conn != nil {
 		c.conn.Close()
 	}
@@ -129,6 +145,38 @@ func (c *Communicator) Connect(o terraform.UIOutput) (err error) {
 	// Set the conn and client to nil since we'll recreate it
 	c.conn = nil
 	c.client = nil
+
+	// Watch the underlying transport, not the SSH channel: closing a channel can itself block.
+	var stops []func()
+	watch := func(conn net.Conn) {
+		done := make(chan struct{})
+		stop := context.AfterFunc(ctx, func() {
+			_ = conn.Close()
+			close(done)
+		})
+		stops = append(stops, func() {
+			if !stop() {
+				<-done
+			}
+		})
+	}
+	stopWatching := func() {
+		for _, stop := range stops {
+			stop()
+		}
+		stops = nil
+	}
+	defer func() {
+		stopWatching()
+		if err != nil && c.conn != nil {
+			_ = c.conn.Close()
+			c.conn = nil
+			c.client = nil
+		}
+	}()
+	if a := c.config.sshAgent; a != nil && a.conn != nil {
+		watch(a.conn)
+	}
 
 	if o != nil {
 		o.Output(fmt.Sprintf(
@@ -170,7 +218,7 @@ func (c *Communicator) Connect(o terraform.UIOutput) (err error) {
 
 	hostAndPort := fmt.Sprintf("%s:%d", c.connInfo.Host, c.connInfo.Port)
 	log.Printf("[DEBUG] Connecting to %s for SSH", hostAndPort)
-	c.conn, err = c.config.connection()
+	c.conn, err = c.config.connection(ctx, watch)
 	if err != nil {
 		// Explicitly set this to the REAL nil. Connection() can return
 		// a nil implementation of net.Conn which will make the
@@ -187,7 +235,7 @@ func (c *Communicator) Connect(o terraform.UIOutput) (err error) {
 	log.Printf("[DEBUG] Connection established. Handshaking for user %v", c.connInfo.User)
 	sshConn, sshChan, req, err := ssh.NewClientConn(c.conn, hostAndPort, c.config.config)
 	if err != nil {
-		err = errwrap.Wrapf(fmt.Sprintf("SSH authentication failed (%s@%s): {{err}}", c.connInfo.User, hostAndPort), err)
+		err = fmt.Errorf("SSH authentication failed (%s@%s): %w", c.connInfo.User, hostAndPort, err)
 
 		// While in theory this should be a fatal error, some hosts may start
 		// the ssh service before it is properly configured, or before user
@@ -210,9 +258,8 @@ func (c *Communicator) Connect(o terraform.UIOutput) (err error) {
 		if err != nil {
 			return err
 		}
-		defer session.Close()
-
 		err = agent.RequestAgentForwarding(session)
+		_ = session.Close()
 
 		if err == nil {
 			log.Printf("[INFO] agent forwarding enabled")
@@ -221,6 +268,10 @@ func (c *Communicator) Connect(o terraform.UIOutput) (err error) {
 		}
 	}
 
+	stopWatching()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err != nil {
 		return err
 	}
@@ -299,19 +350,18 @@ func (c *Communicator) Disconnect() error {
 		c.cancelKeepAlive()
 	}
 
+	var err error
 	if c.config.sshAgent != nil {
-		if err := c.config.sshAgent.Close(); err != nil {
-			return err
-		}
+		err = c.config.sshAgent.Close()
 	}
 
 	if c.conn != nil {
 		conn := c.conn
 		c.conn = nil
-		return conn.Close()
+		return errors.Join(err, conn.Close())
 	}
 
-	return nil
+	return err
 }
 
 // Timeout implementation of communicator.Communicator interface
@@ -772,9 +822,10 @@ func scpUploadDir(root string, fs []os.FileInfo, w io.Writer, r *bufio.Reader) e
 // ConnectFunc is a convenience method for returning a function
 // that just uses net.Dial to communicate with the remote end that
 // is suitable for use with the SSH communicator configuration.
-func ConnectFunc(network, addr string) func() (net.Conn, error) {
-	return func() (net.Conn, error) {
-		c, err := net.DialTimeout(network, addr, 15*time.Second)
+func ConnectFunc(network, addr string) func(context.Context, func(net.Conn)) (net.Conn, error) {
+	return func(ctx context.Context, watch func(net.Conn)) (net.Conn, error) {
+		dialer := net.Dialer{Timeout: 15 * time.Second}
+		c, err := dialer.DialContext(ctx, network, addr)
 		if err != nil {
 			return nil, err
 		}
@@ -783,6 +834,7 @@ func ConnectFunc(network, addr string) func() (net.Conn, error) {
 			tcpConn.SetKeepAlive(true)
 		}
 
+		watch(c)
 		return c, nil
 	}
 }
@@ -794,13 +846,19 @@ func BastionConnectFunc(
 	bAddr string,
 	bConf *ssh.ClientConfig,
 	proto string,
-	addr string) func() (net.Conn, error) {
-	return func() (net.Conn, error) {
+	addr string) func(context.Context, func(net.Conn)) (net.Conn, error) {
+	return func(ctx context.Context, watch func(net.Conn)) (net.Conn, error) {
 		log.Printf("[DEBUG] Connecting to bastion: %s", bAddr)
-		bastion, err := ssh.Dial(bProto, bAddr, bConf)
+		raw, err := ConnectFunc(bProto, bAddr)(ctx, watch)
 		if err != nil {
-			return nil, fmt.Errorf("Error connecting to bastion: %s", err)
+			return nil, fmt.Errorf("error connecting to bastion: %w", err)
 		}
+		sshConn, channels, requests, err := ssh.NewClientConn(raw, bAddr, bConf)
+		if err != nil {
+			_ = raw.Close()
+			return nil, fmt.Errorf("error handshaking with bastion: %w", err)
+		}
+		bastion := ssh.NewClient(sshConn, channels, requests)
 
 		log.Printf("[DEBUG] Connecting via bastion (%s) to host: %s", bAddr, addr)
 		conn, err := bastion.Dial(proto, addr)
@@ -823,6 +881,5 @@ type bastionConn struct {
 }
 
 func (c *bastionConn) Close() error {
-	c.Conn.Close()
 	return c.Bastion.Close()
 }
