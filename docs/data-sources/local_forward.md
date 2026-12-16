@@ -3,21 +3,45 @@
 page_title: "linux_local_forward Data Source - Linux"
 subcategory: ""
 description: |-
-  Establishes SSH local port forwarding through the connection of the provider.
+  Establishes SSH local port forwarding through the connection of the provider. The forward belongs to the provider process: reading again with the same arguments reuses it, and it ends when OpenTofu or Terraform stops the provider, which happens once the last object that uses the provider is done. Make sure the data source is read during apply, for example with depends_on on a resource of the same provider, and run whatever uses the forward from a resource of that provider. A resource of another provider, such as null_resource, may run after the forward is gone. If the SSH connection is lost, the forward closes and the next read opens a new one.
 ---
 
 # linux_local_forward (Data Source)
 
-Establishes SSH local port forwarding through the connection of the provider.
+Establishes SSH local port forwarding through the connection of the provider. The forward belongs to the provider process: reading again with the same arguments reuses it, and it ends when OpenTofu or Terraform stops the provider, which happens once the last object that uses the provider is done. Make sure the data source is read during apply, for example with `depends_on` on a resource of the same provider, and run whatever uses the forward from a resource of that provider. A resource of another provider, such as `null_resource`, may run after the forward is gone. If the SSH connection is lost, the forward closes and the next read opens a new one.
 
 ## Example Usage
 
 ```terraform
+resource "linux_script" "ready" {
+  lifecycle_commands {
+    create = "true"
+    read   = "true"
+    delete = "true"
+  }
+}
+
+# The dependency makes OpenTofu read the data source during apply, and the forward lasts while a resource of this
+# provider is still being applied.
 data "linux_local_forward" "remote" {
+  depends_on = [linux_script.ready]
+
   remote_host = "127.0.0.1"
   remote_port = 3306
   local_host  = "127.0.0.1"
   local_port  = 3306
+}
+
+resource "linux_script" "use_forward" {
+  lifecycle_commands {
+    create = "true"
+    read   = "true"
+    delete = "true"
+  }
+
+  provisioner "local-exec" {
+    command = "mysqladmin --host ${data.linux_local_forward.remote.host} --port ${data.linux_local_forward.remote.port} ping"
+  }
 }
 ```
 

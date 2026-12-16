@@ -212,8 +212,13 @@ func Provider() *schema.Provider {
 			if err != nil {
 				return nil, diag.FromErr(err)
 			}
-			lp = &linuxPool{def: l, pool: make(map[string]*linux)}
-			return
+			pool := &linuxPool{def: l, pool: make(map[string]*linux)}
+			// A stop request (Ctrl-C, or the end of a command in the test harness) is the only signal the SDK gives; the
+			// forwards of a plugin process that is killed end with it.
+			if stop, ok := schema.StopContext(ctx); ok {
+				context.AfterFunc(stop, pool.closeForwards)
+			}
+			return pool, nil
 		},
 		DataSourcesMap: map[string]*schema.Resource{
 			"linux_script":        scriptDataSource(),
