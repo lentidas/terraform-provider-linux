@@ -53,9 +53,10 @@ func (h handlerScriptDataSource) Read(ctx context.Context, rd *schema.ResourceDa
 		return diag.FromErr(err)
 	}
 
-	err = h.hsr.read(ctx, rd, l)
+	warnings, err := cleanupWarning(h.hsr.read(ctx, rd, l))
+	d = append(d, warnings...)
 	if err != nil {
-		d = diag.FromErr(err)
+		d = append(d, diag.FromErr(err)...)
 	}
 	rd.SetId("static")
 	return

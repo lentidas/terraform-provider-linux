@@ -2,6 +2,7 @@ package ssh
 
 import (
 	"bytes"
+	"context"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -157,10 +159,22 @@ func safeDuration(dur string, defaultDur time.Duration) time.Duration {
 // prepareSSHConfig is used to turn the *ConnectionInfo provided into a
 // usable *SSHConfig for client initialization.
 func prepareSSHConfig(connInfo *connectionInfo) (*sshConfig, error) {
-	sshAgent, err := connectToAgent(connInfo)
+	return prepareSSHConfigWithAgent(connInfo, nil)
+}
+
+func prepareSSHConfigContext(ctx context.Context, connInfo *connectionInfo) (*sshConfig, error) {
+	sshAgent, err := connectToAgentContext(ctx, connInfo)
 	if err != nil {
 		return nil, err
 	}
+	config, err := prepareSSHConfigWithAgent(connInfo, sshAgent)
+	if err != nil && sshAgent != nil {
+		_ = sshAgent.Close()
+	}
+	return config, err
+}
+
+func prepareSSHConfigWithAgent(connInfo *connectionInfo, sshAgent *sshAgent) (*sshConfig, error) {
 
 	host := fmt.Sprintf("%s:%d", connInfo.Host, connInfo.Port)
 
@@ -335,20 +349,31 @@ func readPrivateKey(pk string) (ssh.AuthMethod, error) {
 	return ssh.PublicKeys(signer), nil
 }
 
-func connectToAgent(connInfo *connectionInfo) (*sshAgent, error) {
+func connectToAgentContext(ctx context.Context, connInfo *connectionInfo) (*sshAgent, error) {
 	if connInfo.Agent != true {
 		// No agent configured
 		return nil, nil
 	}
 
-	agent, conn, err := sshagent.New()
-	if err != nil {
-		return nil, err
+	if runtime.GOOS == "windows" {
+		agent, conn, err := sshagent.New()
+		if err != nil {
+			return nil, err
+		}
+		return &sshAgent{agent: agent, conn: conn, id: connInfo.AgentIdentity}, nil
 	}
 
-	// connection close is handled over in Communicator
+	socket := os.Getenv("SSH_AUTH_SOCK")
+	if socket == "" {
+		return nil, errors.New("SSH agent requested, but SSH_AUTH_SOCK not-specified")
+	}
+	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", socket)
+	if err != nil {
+		return nil, fmt.Errorf("error connecting to SSH_AUTH_SOCK: %w", err)
+	}
+
 	return &sshAgent{
-		agent: agent,
+		agent: agent.NewClient(conn),
 		conn:  conn,
 		id:    connInfo.AgentIdentity,
 	}, nil

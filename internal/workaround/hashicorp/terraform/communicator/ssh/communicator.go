@@ -117,17 +117,18 @@ func New(s *terraform.InstanceState) (*Communicator, error) {
 
 // Connect implementation of communicator.Communicator interface
 func (c *Communicator) Connect(o terraform.UIOutput) error {
+	return c.ConnectContext(context.Background(), o)
+}
+
+// ConnectContext establishes the connection within the caller's setup budget.
+func (c *Communicator) ConnectContext(parent context.Context, o terraform.UIOutput) (err error) {
 	timeout := c.Timeout()
 	if timeout == 0 {
 		timeout = DefaultTimeout
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
-	return c.ConnectContext(ctx, o)
-}
 
-// ConnectContext establishes the connection within the caller's setup budget.
-func (c *Communicator) ConnectContext(ctx context.Context, o terraform.UIOutput) (err error) {
 	// Grab a lock so we can modify our internal attributes
 	c.lock.Lock()
 	defer c.lock.Unlock()
@@ -145,6 +146,19 @@ func (c *Communicator) ConnectContext(ctx context.Context, o terraform.UIOutput)
 	// Set the conn and client to nil since we'll recreate it
 	c.conn = nil
 	c.client = nil
+
+	if c.connInfo.Agent {
+		noPty := c.config.noPty
+		if c.config.sshAgent != nil {
+			_ = c.config.sshAgent.Close()
+		}
+		config, err := prepareSSHConfigContext(ctx, c.connInfo)
+		if err != nil {
+			return err
+		}
+		config.noPty = noPty
+		c.config = config
+	}
 
 	// Watch the underlying transport, not the SSH channel: closing a channel can itself block.
 	var stops []func()
@@ -229,6 +243,9 @@ func (c *Communicator) ConnectContext(ctx context.Context, o terraform.UIOutput)
 		c.conn = nil
 
 		log.Printf("[ERROR] connection error: %s", err)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		return err
 	}
 
@@ -242,6 +259,9 @@ func (c *Communicator) ConnectContext(ctx context.Context, o terraform.UIOutput)
 		// authentication data is available.
 		// Log the error, and allow the provisioner to retry.
 		log.Printf("[WARN] %s", err)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		return err
 	}
 
@@ -381,10 +401,34 @@ func (c *Communicator) ScriptPath() string {
 
 // Start implementation of communicator.Communicator interface
 func (c *Communicator) Start(cmd *remote.Cmd) error {
+	return c.StartContext(context.Background(), cmd)
+}
+
+// StartContext starts a command and uses ctx if opening the SSH session requires reconnecting.
+func (c *Communicator) StartContext(ctx context.Context, cmd *remote.Cmd) error {
 	cmd.Init()
 
-	session, err := c.newSession()
+	session, err := c.newSession(ctx)
 	if err != nil {
+		return err
+	}
+
+	// A cancelled ctx closes the connection before the session, since a stalled connection cannot close a session in an
+	// orderly way and Start or Wait would never return. The next session reconnects. It is armed before any request to
+	// the server, which are the calls that block on a stalled host.
+	conn := c.conn
+	stop := context.AfterFunc(ctx, func() {
+		if conn != nil {
+			_ = conn.Close()
+		}
+		_ = session.Close()
+	})
+	fail := func(err error) error {
+		stop()
+		_ = session.Close()
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		return err
 	}
 
@@ -402,14 +446,14 @@ func (c *Communicator) Start(cmd *remote.Cmd) error {
 		}
 
 		if err := session.RequestPty("xterm", 80, 40, termModes); err != nil {
-			return err
+			return fail(err)
 		}
 	}
 
 	log.Printf("[DEBUG] starting remote command: %s", cmd.Loggable())
 	err = session.Start(strings.TrimSpace(cmd.Command) + "\n")
 	if err != nil {
-		return err
+		return fail(err)
 	}
 
 	// Start a goroutine to wait for the session to end and set the
@@ -418,6 +462,7 @@ func (c *Communicator) Start(cmd *remote.Cmd) error {
 		defer session.Close()
 
 		err := session.Wait()
+		stop()
 		exitStatus := 0
 		if err != nil {
 			exitErr, ok := err.(*ssh.ExitError)
@@ -435,6 +480,11 @@ func (c *Communicator) Start(cmd *remote.Cmd) error {
 
 // Upload implementation of communicator.Communicator interface
 func (c *Communicator) Upload(path string, input io.Reader) error {
+	return c.UploadContext(context.Background(), path, input)
+}
+
+// UploadContext uploads a file and uses ctx if opening its SCP session requires reconnecting.
+func (c *Communicator) UploadContext(ctx context.Context, path string, input io.Reader) error {
 	// The target directory and file for talking the SCP protocol
 	targetDir := filepath.Dir(path)
 	targetFile := filepath.Base(path)
@@ -466,7 +516,7 @@ func (c *Communicator) Upload(path string, input io.Reader) error {
 		return scpUploadFile(targetFile, input, w, stdoutR, size)
 	}
 
-	return c.scpSession(scpSinkCommand(targetDir), scpFunc)
+	return c.scpSessionContext(ctx, scpSinkCommand(targetDir), scpFunc)
 }
 
 // scpSinkCommand is run by the remote shell, so the directory must not be interpreted by it.
@@ -483,6 +533,11 @@ const scriptMode = "0700"
 
 // UploadScript implementation of communicator.Communicator interface
 func (c *Communicator) UploadScript(path string, input io.Reader) error {
+	return c.UploadScriptContext(context.Background(), path, input)
+}
+
+// UploadScriptContext uploads a script and uses ctx for its SCP and chmod sessions.
+func (c *Communicator) UploadScriptContext(ctx context.Context, path string, input io.Reader) error {
 	reader := bufio.NewReader(input)
 	prefix, err := reader.Peek(2)
 	if err != nil && err != io.EOF { // a body shorter than two bytes, such as `:`, has no shebang
@@ -495,7 +550,7 @@ func (c *Communicator) UploadScript(path string, input io.Reader) error {
 	}
 
 	script.ReadFrom(reader)
-	if err := c.Upload(path, &script); err != nil {
+	if err := c.UploadContext(ctx, path, &script); err != nil {
 		return err
 	}
 
@@ -505,7 +560,7 @@ func (c *Communicator) UploadScript(path string, input io.Reader) error {
 		Stdout:  &stdout,
 		Stderr:  &stderr,
 	}
-	if err := c.Start(cmd); err != nil {
+	if err := c.StartContext(ctx, cmd); err != nil {
 		return fmt.Errorf(
 			"Error chmodding script file to %s in remote "+
 				"machine: %s", scriptMode, err)
@@ -522,6 +577,11 @@ func (c *Communicator) UploadScript(path string, input io.Reader) error {
 
 // UploadDir implementation of communicator.Communicator interface
 func (c *Communicator) UploadDir(dst string, src string) error {
+	return c.UploadDirContext(context.Background(), dst, src)
+}
+
+// UploadDirContext uploads a directory and uses ctx if its SCP session requires reconnecting.
+func (c *Communicator) UploadDirContext(ctx context.Context, dst string, src string) error {
 	log.Printf("[DEBUG] Uploading dir '%s' to '%s'", src, dst)
 	scpFunc := func(w io.Writer, r *bufio.Reader) error {
 		uploadEntries := func() error {
@@ -547,31 +607,65 @@ func (c *Communicator) UploadDir(dst string, src string) error {
 		return uploadEntries()
 	}
 
-	return c.scpSession("scp -rvt "+dst, scpFunc)
+	return c.scpSessionContext(ctx, "scp -rvt "+dst, scpFunc)
 }
 
-func (c *Communicator) newSession() (session *ssh.Session, err error) {
+func (c *Communicator) newSession(ctx context.Context) (session *ssh.Session, err error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	log.Println("[DEBUG] opening new ssh session")
 	if c.client == nil {
 		err = errors.New("ssh client is not connected")
 	} else {
-		session, err = c.client.NewSession()
+		session, err = c.openSession(ctx)
+	}
+	if err == nil && ctx.Err() != nil {
+		_ = session.Close()
+		return nil, ctx.Err()
 	}
 
 	if err != nil {
 		log.Printf("[WARN] ssh session open error: '%s', attempting reconnect", err)
-		if err := c.Connect(nil); err != nil {
+		if err := c.ConnectContext(ctx, nil); err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
 			return nil, err
 		}
-
-		return c.client.NewSession()
+		return c.openSession(ctx)
 	}
 
 	return session, nil
 }
 
+func (c *Communicator) openSession(ctx context.Context) (*ssh.Session, error) {
+	conn := c.conn
+	done := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		if conn != nil {
+			_ = conn.Close()
+		}
+		close(done)
+	})
+	session, err := c.client.NewSession()
+	if !stop() {
+		<-done
+	}
+	if err == nil && ctx.Err() != nil {
+		_ = session.Close()
+		return nil, ctx.Err()
+	}
+	return session, err
+}
+
 func (c *Communicator) scpSession(scpCommand string, f func(io.Writer, *bufio.Reader) error) error {
-	session, err := c.newSession()
+	return c.scpSessionContext(context.Background(), scpCommand, f)
+}
+
+func (c *Communicator) scpSessionContext(ctx context.Context, scpCommand string, f func(io.Writer, *bufio.Reader) error) error {
+	session, err := c.newSession(ctx)
 	if err != nil {
 		return err
 	}
