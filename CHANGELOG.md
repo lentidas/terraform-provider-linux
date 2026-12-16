@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.10.2](https://github.com/lentidas/terraform-provider-linux/compare/v0.10.1...v0.10.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* bounds ssh connection setup by the configured timeout ([3afd3e6](https://github.com/lentidas/terraform-provider-linux/commit/3afd3e6071678f59f3a925dd8a74390c486bd456), [283660f](https://github.com/lentidas/terraform-provider-linux/commit/283660fc034a988b1d8a5a028dfb034303d68e10))
+* keeps setup failures out of the read result and bounds ssh work by its context ([03cb26b](https://github.com/lentidas/terraform-provider-linux/commit/03cb26bee71c1b8eac9410a799c311b8ab2425b8), [5fd02a1](https://github.com/lentidas/terraform-provider-linux/commit/5fd02a1b3d032d3a6b8eb6d06f4e46b788b46789))
+* separates transport fails from script exits and reworks secrets ([fe7ad64](https://github.com/lentidas/terraform-provider-linux/commit/fe7ad64569aac44fd26b0c7319de65b54ddf0335), [71d5813](https://github.com/lentidas/terraform-provider-linux/commit/71d5813764875d35357af2145d5d47fa2e1843d1))
+
+
+### Miscellaneous Chores
+
+* **deps:** update googleapis/release-please-action action to v5.0.3 ([#32](https://github.com/lentidas/terraform-provider-linux/issues/32)) ([ff53584](https://github.com/lentidas/terraform-provider-linux/commit/ff535847fe9233d38bd0716961100b081fa31168))
+* **deps:** update jdx/mise-action action to v5.4.0 ([#24](https://github.com/lentidas/terraform-provider-linux/issues/24)) ([1a5c5df](https://github.com/lentidas/terraform-provider-linux/commit/1a5c5df49b5ffc96149e741beffe7aabd3c1c4be))
+* merge pull request [#37](https://github.com/lentidas/terraform-provider-linux/issues/37) from lentidas/fix/ssh-connect-timeout ([3afd3e6](https://github.com/lentidas/terraform-provider-linux/commit/3afd3e6071678f59f3a925dd8a74390c486bd456))
+* merge pull request [#38](https://github.com/lentidas/terraform-provider-linux/issues/38) from lentidas/fix/phase3-script-lifecycle ([fe7ad64](https://github.com/lentidas/terraform-provider-linux/commit/fe7ad64569aac44fd26b0c7319de65b54ddf0335))
+* merge pull request [#39](https://github.com/lentidas/terraform-provider-linux/issues/39) from lentidas/fix/rubber-duck-followups ([03cb26b](https://github.com/lentidas/terraform-provider-linux/commit/03cb26bee71c1b8eac9410a799c311b8ab2425b8))
+
+
+### Tests
+
+* adds acceptance tests for the effect of the hardening on a real host ([b30867b](https://github.com/lentidas/terraform-provider-linux/commit/b30867b9cc3e0d36ed8d5138983c5a2cbfd57618))
+
 ## [0.10.1](https://github.com/lentidas/terraform-provider-linux/compare/v0.10.0...v0.10.1) (2026-11-28)
 
 
