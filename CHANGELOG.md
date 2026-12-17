@@ -6,8 +6,6 @@
 ### Bug Fixes
 
 * keeps the cleanup from timing out while it waits for a busy host ([ea92324](https://github.com/lentidas/terraform-provider-linux/commit/ea92324e1135cd55ace4601c12f51ffb1ba9cd86))
-* keeps the cleanup from timing out while it waits for a busy host ([#43](https://github.com/lentidas/terraform-provider-linux/issues/43)) ([7e01cfb](https://github.com/lentidas/terraform-provider-linux/commit/7e01cfb54a1a2077a58b262511cd725d2bfbd6a1))
-
 
 ### Tests
 
