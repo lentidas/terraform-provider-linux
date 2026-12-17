@@ -19,7 +19,9 @@ import (
 
 const scriptStartedMarker = "__LENTIDAS_LINUX_SCRIPT_STARTED__"
 
-const scriptCleanupTimeout = 10 * time.Second
+// scriptCleanupRun is the time one cleanup command gets once it has its turn on the host. The wait for that turn is
+// bounded by the provider timeout instead, since other resources on the host can keep it busy for minutes.
+var scriptCleanupRun = 10 * time.Second
 
 type env map[string]string
 
@@ -169,26 +171,12 @@ func (sc *script) exec(ctx context.Context) (res string, err error) {
 	}
 	envDir := ""
 	defer func() {
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), scriptCleanupTimeout)
-		defer cancel()
-		var cleanupErrs []error
-		if envDir != "" {
-			if cleanupErr := sc.l.remove(cleanupCtx, envDir, ""); cleanupErr != nil {
-				cleanupErrs = append(cleanupErrs,
-					fmt.Errorf("remove sensitive environment staging directory: %w", cleanupErr))
+		if cleanup := sc.cleanup(ctx, envDir, path); cleanup != nil {
+			if err == nil {
+				err = cleanup
+			} else {
+				err = errors.Join(err, cleanup)
 			}
-		}
-		if cleanupErr := sc.l.remove(cleanupCtx, path, ""); cleanupErr != nil {
-			cleanupErrs = append(cleanupErrs, fmt.Errorf("remove temporary script: %w", cleanupErr))
-		}
-		if len(cleanupErrs) == 0 {
-			return
-		}
-		cleanup := &scriptCleanupError{errs: cleanupErrs}
-		if err == nil {
-			err = cleanup
-		} else {
-			err = errors.Join(err, cleanup)
 		}
 	}()
 
@@ -234,6 +222,27 @@ func (sc *script) exec(ctx context.Context) (res string, err error) {
 		return
 	}
 	return stdout.String(), nil
+}
+
+// cleanup removes what exec left on the host. An operation that was cancelled still cleans up. It returns a
+// *scriptCleanupError for what it could not remove, or nil.
+func (sc *script) cleanup(ctx context.Context, envDir, path string) error {
+	ctx = context.WithoutCancel(ctx)
+	wait := sc.l.hostWait(ctx)
+
+	var errs []error
+	if envDir != "" {
+		if err := sc.l.removeWithin(ctx, wait, scriptCleanupRun, envDir); err != nil {
+			errs = append(errs, fmt.Errorf("remove sensitive environment staging directory: %w", err))
+		}
+	}
+	if err := sc.l.removeWithin(ctx, wait, scriptCleanupRun, path); err != nil {
+		errs = append(errs, fmt.Errorf("remove temporary script: %w", err))
+	}
+	if len(errs) == 0 {
+		return nil
+	}
+	return &scriptCleanupError{errs: errs}
 }
 
 // command runs the script in its working directory. The env file, when given, is sourced and removed before the script
