@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.10.3](https://github.com/lentidas/terraform-provider-linux/compare/v0.10.2...v0.10.3) (2026-12-17)
+
+
+### Bug Fixes
+
+* makes the ssh dial fail instead of panicking without a connection ([4515446](https://github.com/lentidas/terraform-provider-linux/commit/45154465295e42eb4c78f3baf83d14b458e631e2))
+* ties local forwards to the connection, not to the read context ([f1f756f](https://github.com/lentidas/terraform-provider-linux/commit/f1f756f52a93e52608d0c47ba0c3bd68e7611be7))
+* ties local forwards to the connection, not to the read context ([aaf3650](https://github.com/lentidas/terraform-provider-linux/commit/aaf36508df53a48cbe31f58ab1bf5970e9a6933c))
+
+
+### Miscellaneous Chores
+
+* merge pull request [#42](https://github.com/lentidas/terraform-provider-linux/issues/42) from lentidas/fix/local-forward-lifecycle ([f1f756f](https://github.com/lentidas/terraform-provider-linux/commit/f1f756f52a93e52608d0c47ba0c3bd68e7611be7))
+
 ## [0.10.2](https://github.com/lentidas/terraform-provider-linux/compare/v0.10.1...v0.10.2) (2026-12-16)
 
 
