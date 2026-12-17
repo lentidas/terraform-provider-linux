@@ -171,27 +171,12 @@ func (sc *script) exec(ctx context.Context) (res string, err error) {
 	}
 	envDir := ""
 	defer func() {
-		// An operation that was cancelled still cleans up.
-		cleanupCtx := context.WithoutCancel(ctx)
-		wait := sc.l.hostWait(cleanupCtx)
-		var cleanupErrs []error
-		if envDir != "" {
-			if cleanupErr := sc.l.removeWithin(cleanupCtx, wait, scriptCleanupRun, envDir); cleanupErr != nil {
-				cleanupErrs = append(cleanupErrs,
-					fmt.Errorf("remove sensitive environment staging directory: %w", cleanupErr))
+		if cleanup := sc.cleanup(ctx, envDir, path); cleanup != nil {
+			if err == nil {
+				err = cleanup
+			} else {
+				err = errors.Join(err, cleanup)
 			}
-		}
-		if cleanupErr := sc.l.removeWithin(cleanupCtx, wait, scriptCleanupRun, path); cleanupErr != nil {
-			cleanupErrs = append(cleanupErrs, fmt.Errorf("remove temporary script: %w", cleanupErr))
-		}
-		if len(cleanupErrs) == 0 {
-			return
-		}
-		cleanup := &scriptCleanupError{errs: cleanupErrs}
-		if err == nil {
-			err = cleanup
-		} else {
-			err = errors.Join(err, cleanup)
 		}
 	}()
 
@@ -237,6 +222,27 @@ func (sc *script) exec(ctx context.Context) (res string, err error) {
 		return
 	}
 	return stdout.String(), nil
+}
+
+// cleanup removes what exec left on the host. An operation that was cancelled still cleans up. It returns a
+// *scriptCleanupError for what it could not remove, or nil.
+func (sc *script) cleanup(ctx context.Context, envDir, path string) error {
+	ctx = context.WithoutCancel(ctx)
+	wait := sc.l.hostWait(ctx)
+
+	var errs []error
+	if envDir != "" {
+		if err := sc.l.removeWithin(ctx, wait, scriptCleanupRun, envDir); err != nil {
+			errs = append(errs, fmt.Errorf("remove sensitive environment staging directory: %w", err))
+		}
+	}
+	if err := sc.l.removeWithin(ctx, wait, scriptCleanupRun, path); err != nil {
+		errs = append(errs, fmt.Errorf("remove temporary script: %w", err))
+	}
+	if len(errs) == 0 {
+		return nil
+	}
+	return &scriptCleanupError{errs: errs}
 }
 
 // command runs the script in its working directory. The env file, when given, is sourced and removed before the script

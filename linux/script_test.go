@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -418,74 +416,53 @@ func TestScriptDoesNotRemovePreexistingSensitiveStagingDirectory(t *testing.T) {
 	}
 }
 
-// holdHostAfterRun makes the host busy with another resource's command right after the script ran, as a package
-// installation does, so that the cleanup of the script has to wait for its turn.
-func holdHostAfterRun(t *testing.T, pool *atomic.Pointer[linuxPool], busy time.Duration) func(string) {
-	t.Helper()
-	var once sync.Once
-	return func(command string) {
-		if !isScriptRun(command) {
-			return
-		}
-		once.Do(func() {
-			go func() {
-				unlock, err := pool.Load().def.lock(context.Background())
-				if err != nil {
-					return
-				}
-				time.Sleep(busy)
-				unlock()
-			}()
-			// The holder has to be queued before the run ends, so that it gets the host before the cleanup does.
-			time.Sleep(50 * time.Millisecond)
-		})
-	}
-}
-
 // The commands of other resources on the same host can run for minutes. The time the cleanup waits for its turn must not
 // count against the budget of its own command, or the temporary script stays behind.
 func TestScriptCleanupWaitsForABusyHost(t *testing.T) {
-	scriptCleanupRun = 200 * time.Millisecond
+	scriptCleanupRun = 100 * time.Millisecond
 	t.Cleanup(func() { scriptCleanupRun = 10 * time.Second })
 
-	var ref atomic.Pointer[linuxPool]
-	hold := holdHostAfterRun(t, &ref, 600*time.Millisecond)
-	pool, commands := recordingPool(t, func(command string) (string, string, int) {
-		if strings.HasPrefix(command, "scp ") {
-			return scpAck, "", 0
-		}
-		hold(command)
-		return "", "", 0
-	})
-	ref.Store(pool)
-	sc := &script{l: pool.def, workdir: ".", interpreter: []string{"sh"}, body: "true"}
-
-	_, err := sc.exec(context.Background())
+	pool, commands := recordingPool(t, func(string) (string, string, int) { return "", "", 0 })
+	sc := &script{l: pool.def, workdir: "."}
+	unlock, err := pool.def.lock(t.Context())
 	require.NoError(t, err)
-	require.True(t, containsAny(commands(), "rm -rf "), "the temporary script must be removed")
+
+	done := make(chan error, 1)
+	go func() { done <- sc.cleanup(t.Context(), "", "/tmp/linux-1.sh") }()
+
+	select {
+	case err := <-done:
+		t.Fatalf("the cleanup gave up while the host was busy: %v", err)
+	case <-time.After(4 * scriptCleanupRun): // longer than the budget of the command itself
+	}
+	unlock()
+
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the cleanup did not run once the host was free")
+	}
+	require.True(t, containsAny(commands(), "rm -rf /tmp/linux-1.sh"), "the temporary script must be removed")
 }
 
 // A host that stays busy for longer than the provider timeout still has to be reported, so the file is not lost silently.
 func TestScriptCleanupGivesUpAfterTheProviderTimeout(t *testing.T) {
-	var ref atomic.Pointer[linuxPool]
-	hold := holdHostAfterRun(t, &ref, 1500*time.Millisecond)
-	pool, _ := recordingPool(t, func(command string) (string, string, int) {
-		if strings.HasPrefix(command, "scp ") {
-			return scpAck, "", 0
-		}
-		hold(command)
-		return "", "", 0
-	})
-	ref.Store(pool)
+	pool, commands := recordingPool(t, func(string) (string, string, int) { return "", "", 0 })
 	pool.def.connInfo["timeout"] = "300ms"
-	sc := &script{l: pool.def, workdir: ".", interpreter: []string{"sh"}, body: "true"}
+	sc := &script{l: pool.def, workdir: "."}
+	unlock, err := pool.def.lock(t.Context())
+	require.NoError(t, err)
+	defer unlock()
 
 	start := time.Now()
-	_, err := sc.exec(context.Background())
+	err = sc.cleanup(t.Context(), "", "/tmp/linux-1.sh")
+
 	var cleanupErr *scriptCleanupError
 	require.ErrorAs(t, err, &cleanupErr)
 	require.ErrorIs(t, err, context.DeadlineExceeded)
-	require.Less(t, time.Since(start), 1200*time.Millisecond, "the wait must end with the provider timeout")
+	require.Less(t, time.Since(start), 3*time.Second, "the wait must end with the provider timeout")
+	require.Empty(t, commands(), "nothing may run while the host is busy")
 }
 
 // Once the cleanup has its turn, a command that never finishes must not hold it for longer than the budget of the command.
@@ -498,7 +475,7 @@ func TestScriptCleanupBoundsItsOwnCommand(t *testing.T) {
 		case strings.HasPrefix(command, "scp "):
 			return scpAck, "", 0
 		case strings.Contains(command, "rm -rf "):
-			time.Sleep(500 * time.Millisecond)
+			time.Sleep(1500 * time.Millisecond)
 			return "", "", -2 // the test server drops the connection
 		}
 		return "", "", 0
@@ -509,5 +486,5 @@ func TestScriptCleanupBoundsItsOwnCommand(t *testing.T) {
 	_, err := sc.exec(context.Background())
 	var cleanupErr *scriptCleanupError
 	require.ErrorAs(t, err, &cleanupErr)
-	require.Less(t, time.Since(start), 450*time.Millisecond, "the command must be cut off at its budget")
+	require.Less(t, time.Since(start), time.Second, "the command must be cut off at its budget")
 }
