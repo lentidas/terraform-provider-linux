@@ -1,6 +1,7 @@
 package ssh
 
 import (
+	"errors"
 	"net"
 
 	"github.com/hashicorp/terraform/terraform"
@@ -15,5 +16,11 @@ func NewNoPty(s *terraform.InstanceState) (*Communicator, error) {
 }
 
 func (c *Communicator) Dial(n string, addr string) (net.Conn, error) {
-	return c.client.Dial(n, addr)
+	c.lock.Lock()
+	client := c.client
+	c.lock.Unlock()
+	if client == nil {
+		return nil, errors.New("ssh client is not connected")
+	}
+	return client.Dial(n, addr)
 }

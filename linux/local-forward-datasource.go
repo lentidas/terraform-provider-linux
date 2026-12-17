@@ -2,11 +2,9 @@ package linux
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/phayes/freeport"
 )
 
 const (
@@ -75,25 +73,23 @@ func (h handlerLocalForwardDataSource) Read(ctx context.Context, rd *schema.Reso
 		return diag.FromErr(err)
 	}
 
-	host := rd.Get(attrLocalForwardLHost)
-	port := rd.Get(attrLocalForwardLPort)
-	if port == 0 {
-		port, err = freeport.GetFreePort()
-		if err != nil {
-			return diag.FromErr(err)
-		}
-	}
-
-	err = l.lforwardTCP(ctx,
-		fmt.Sprintf("%s:%d", host, port),
-		fmt.Sprintf("%s:%d", rd.Get(attrLocalForwardRHost), rd.Get(attrLocalForwardRPort)),
-	)
+	host := rd.Get(attrLocalForwardLHost).(string)
+	port, err := l.lforwardTCP(ctx, forwardKey{
+		localHost:  host,
+		localPort:  rd.Get(attrLocalForwardLPort).(int),
+		remoteHost: rd.Get(attrLocalForwardRHost).(string),
+		remotePort: rd.Get(attrLocalForwardRPort).(int),
+	})
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
-	rd.Set(attrLocalForwardHost, host)
-	rd.Set(attrLocalForwardPort, port)
+	if err := rd.Set(attrLocalForwardHost, host); err != nil {
+		return diag.FromErr(err)
+	}
+	if err := rd.Set(attrLocalForwardPort, port); err != nil {
+		return diag.FromErr(err)
+	}
 	rd.SetId("static")
 	return
 }
@@ -101,7 +97,13 @@ func (h handlerLocalForwardDataSource) Read(ctx context.Context, rd *schema.Reso
 func localforwardDataSource() *schema.Resource {
 	h := handlerLocalForwardDataSource{}
 	return &schema.Resource{
-		Description: "Establishes SSH local port forwarding through the connection of the provider.",
+		Description: "Establishes SSH local port forwarding through the connection of the provider. The forward belongs " +
+			"to the provider process: reading again with the same arguments reuses it, and it ends when OpenTofu or " +
+			"Terraform stops the provider, which happens once the last object that uses the provider is done. " +
+			"Make sure the data source is read during apply, for example with `depends_on` on a resource of the same " +
+			"provider, and run whatever uses the forward from a resource of that provider. A resource of another " +
+			"provider, such as `null_resource`, may run after the forward is gone. If the SSH connection is lost, the " +
+			"forward closes and the next read opens a new one.",
 		Schema:      schemaLocalForwardDataSource,
 		ReadContext: h.Read,
 	}

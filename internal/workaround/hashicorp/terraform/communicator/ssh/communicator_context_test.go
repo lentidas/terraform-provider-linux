@@ -319,3 +319,22 @@ func TestConnectToAgentContextHonorsCancelledContext(t *testing.T) {
 		t.Fatalf("connectToAgentContext error = %v, want canceled", err)
 	}
 }
+
+func TestDialWithoutConnectionReturnsError(t *testing.T) {
+	comm, err := NewNoPty(&terraform.InstanceState{Ephemeral: terraform.EphemeralState{ConnInfo: map[string]string{
+		"host": "127.0.0.1", "port": "22", "user": "test", "agent": "false",
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := comm.Dial("tcp", "127.0.0.1:80"); err == nil {
+		t.Fatal("Dial on a communicator that never connected returned no error")
+	}
+	if err := comm.Disconnect(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := comm.Dial("tcp", "127.0.0.1:80"); err == nil {
+		t.Fatal("Dial on a disconnected communicator returned no error")
+	}
+}
