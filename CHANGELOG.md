@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.10.4](https://github.com/lentidas/terraform-provider-linux/compare/v0.10.3...v0.10.4) (2026-12-17)
+
+
+### Bug Fixes
+
+* keeps the cleanup from timing out while it waits for a busy host ([ea92324](https://github.com/lentidas/terraform-provider-linux/commit/ea92324e1135cd55ace4601c12f51ffb1ba9cd86))
+* keeps the cleanup from timing out while it waits for a busy host ([#43](https://github.com/lentidas/terraform-provider-linux/issues/43)) ([7e01cfb](https://github.com/lentidas/terraform-provider-linux/commit/7e01cfb54a1a2077a58b262511cd725d2bfbd6a1))
+
+
+### Tests
+
+* makes the cleanup tests independent of goroutine scheduling ([bff0c67](https://github.com/lentidas/terraform-provider-linux/commit/bff0c671387bc691588229ee6d0c55273c3cc0bf))
+
 ## [0.10.3](https://github.com/lentidas/terraform-provider-linux/compare/v0.10.2...v0.10.3) (2026-12-17)
 
 
