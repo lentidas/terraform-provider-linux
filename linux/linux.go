@@ -142,7 +142,35 @@ func (l *linux) exec(ctx context.Context, cmd *remote.Cmd) (err error) {
 		return err
 	}
 	defer unlock()
+	return l.execLocked(ctx, cmd)
+}
 
+// execWithin waits at most wait for its turn on the host, then gives the command itself at most run. The commands of
+// other resources can keep the host busy for minutes, which is not a reason to cut a short command off.
+func (l *linux) execWithin(ctx context.Context, wait, run time.Duration, cmd *remote.Cmd) error {
+	lockCtx, cancel := context.WithTimeout(ctx, wait)
+	unlock, err := l.lock(lockCtx)
+	cancel()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	runCtx, cancel := context.WithTimeout(ctx, run)
+	defer cancel()
+	return l.execLocked(runCtx, cmd)
+}
+
+// hostWait is how long work that must not be skipped may wait for its turn on the host: as long as connecting may take.
+func (l *linux) hostWait(ctx context.Context) time.Duration {
+	if c, err := l.communicator(ctx); err == nil && c.Timeout() > 0 {
+		return c.Timeout()
+	}
+	return ssh.DefaultTimeout
+}
+
+// execLocked runs cmd and needs the caller to hold the host.
+func (l *linux) execLocked(ctx context.Context, cmd *remote.Cmd) (err error) {
 	c, err := l.communicator(ctx)
 	if err != nil {
 		return
@@ -313,7 +341,18 @@ func (l *linux) remove(ctx context.Context, path, recyclePath string) (err error
 	if path == "" {
 		return
 	}
+	return l.exec(ctx, &remote.Cmd{Command: removeCommand(path, recyclePath)})
+}
 
+// removeWithin removes path for good, with the time limits of execWithin.
+func (l *linux) removeWithin(ctx context.Context, wait, run time.Duration, path string) error {
+	if path == "" {
+		return nil
+	}
+	return l.execWithin(ctx, wait, run, &remote.Cmd{Command: removeCommand(path, "")})
+}
+
+func removeCommand(path, recyclePath string) string {
 	var cmd string
 	if recyclePath != "" {
 		// The folder is created without -p, so an existing one is an error instead of a silent reuse, and the random
@@ -331,5 +370,5 @@ func (l *linux) remove(ctx context.Context, path, recyclePath string) (err error
 			shellescape.QuoteCommand([]string{"rm", "-rf", path}),
 		)
 	}
-	return l.exec(ctx, &remote.Cmd{Command: cmd})
+	return cmd
 }

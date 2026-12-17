@@ -19,7 +19,9 @@ import (
 
 const scriptStartedMarker = "__LENTIDAS_LINUX_SCRIPT_STARTED__"
 
-const scriptCleanupTimeout = 10 * time.Second
+// scriptCleanupRun is the time one cleanup command gets once it has its turn on the host. The wait for that turn is
+// bounded by the provider timeout instead, since other resources on the host can keep it busy for minutes.
+var scriptCleanupRun = 10 * time.Second
 
 type env map[string]string
 
@@ -169,16 +171,17 @@ func (sc *script) exec(ctx context.Context) (res string, err error) {
 	}
 	envDir := ""
 	defer func() {
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), scriptCleanupTimeout)
-		defer cancel()
+		// An operation that was cancelled still cleans up.
+		cleanupCtx := context.WithoutCancel(ctx)
+		wait := sc.l.hostWait(cleanupCtx)
 		var cleanupErrs []error
 		if envDir != "" {
-			if cleanupErr := sc.l.remove(cleanupCtx, envDir, ""); cleanupErr != nil {
+			if cleanupErr := sc.l.removeWithin(cleanupCtx, wait, scriptCleanupRun, envDir); cleanupErr != nil {
 				cleanupErrs = append(cleanupErrs,
 					fmt.Errorf("remove sensitive environment staging directory: %w", cleanupErr))
 			}
 		}
-		if cleanupErr := sc.l.remove(cleanupCtx, path, ""); cleanupErr != nil {
+		if cleanupErr := sc.l.removeWithin(cleanupCtx, wait, scriptCleanupRun, path); cleanupErr != nil {
 			cleanupErrs = append(cleanupErrs, fmt.Errorf("remove temporary script: %w", cleanupErr))
 		}
 		if len(cleanupErrs) == 0 {

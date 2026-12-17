@@ -291,7 +291,8 @@ func testReadPool(t *testing.T, respond func(string) (string, string, int)) *lin
 					break
 				}
 				if status == -2 {
-					if err := server.Close(); err != nil {
+					// The client may have dropped the connection already, for example when its time ran out.
+					if err := server.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
 						t.Errorf("interrupt test connection: %v", err)
 					}
 				} else if status >= 0 {
