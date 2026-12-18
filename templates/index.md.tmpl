@@ -12,13 +12,31 @@ Manages Linux hosts over SSH: files, directories and arbitrary resources describ
 
 {{ tffile .ExampleFile }}
 
+A complete example with every kind of resource:
+
+{{ tffile "examples/provider/complete.tf" }}
+
 {{ .SchemaMarkdown | trimspace }}
 
 ## Host Key Verification
 
-The provider only connects to a host whose key it can verify, so `host_key` has to be set, in the provider and in a `provider_override` block. It is the public key of the host or of the certificate authority that signed it, without the host name, for example from `ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-`. A bastion host uses `bastion_host_key` and otherwise the same `host_key`.
+The provider only connects to a host whose key it can verify, so a connection needs `host_key`: the public key of the host, or of the certificate authority that signed it, without the host name. It applies to the provider and to a `provider_override` block, and a bastion host uses `bastion_host_key` and otherwise the same `host_key`. The key of a host is printed by:
 
-Setting `skip_host_key_verification = true` accepts any key instead, which lets whoever can intercept the connection impersonate the host. It cannot be combined with `host_key` or `bastion_host_key`. A `provider_override` block that has neither fails at plan time, before anything is changed, and names the two settings. Earlier versions accepted any key when `host_key` was not set, so a configuration without it has to be updated when upgrading.
+```shell
+ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-
+```
+
+Compare it with a key you trust, for example the fingerprint that the console of a new machine shows, before putting it in the configuration. Setting `skip_host_key_verification = true` instead accepts any key, which lets whoever can intercept the connection impersonate the host. It cannot be combined with `host_key` or `bastion_host_key`. A `provider_override` block that has neither fails at plan time, before anything is changed, and names the two settings.
+
+Earlier versions accepted any key when `host_key` was not set, so a configuration without it has to be updated when upgrading.
+
+See the guide [Upgrade from version 0.10 to 0.11](guides/upgrade-from-0.10-to-0.11) for what happens to objects that already exist in your state.
+
+## SSH Connection Timeout
+
+Set `timeout = "30s"` on the provider or a `provider_override` to limit the time spent establishing an SSH connection, including local Unix SSH-agent setup, retries, reconnects and any bastion hop. The default is `5m`. Cancelling an operation also interrupts a reconnect. This does not limit the runtime of remote commands.
+
+On Windows, the timeout cannot interrupt a blocked operation in an SSH agent that does not expose a closable socket.
 
 ## Lazy SSH Connection Setup
 
@@ -29,3 +47,8 @@ The SSH connection is only made when a resource or data source of this provider 
 Resources and data sources also accept the connection settings directly, in a `provider_override` block, as a workaround for dynamic providers. The block takes the same arguments as the provider plus an `id`, which identifies the host: objects with the same `id` run their commands one at a time and share one SSH connection as long as their settings are identical. When the settings of an object change, the old and the new settings use separate connections that take turns, so an apply can destroy an object with its stored settings and create another with the new ones.
 
 {{ tffile "examples/provider/provider_override.tf" }}
+
+## Guides
+
+- [Upgrade from version 0.10 to 0.11](guides/upgrade-from-0.10-to-0.11)
+- [Migrate from the upstream provider](guides/migrate-from-the-upstream-provider)
