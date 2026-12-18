@@ -298,10 +298,7 @@ func (h handlerScriptResource) Read(ctx context.Context, rd *schema.ResourceData
 	old := cast.ToString(rd.Get(attrScriptOutput))
 	defer func() { _ = rd.Set(attrScriptOutput, old) }() // never change output here, since it will be corrected by create or update.
 
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 	warnings, err := cleanupWarning(h.read(ctx, rd, l))
 	d = append(d, warnings...)
 	var cleanupErr *scriptCleanupError
@@ -328,12 +325,9 @@ func (h handlerScriptResource) Read(ctx context.Context, rd *schema.ResourceData
 }
 
 func (h handlerScriptResource) Create(ctx context.Context, rd *schema.ResourceData, meta interface{}) (d diag.Diagnostics) {
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 	sc := h.newScript(rd, l, attrScriptLifecycleCommandCreate)
-	_, err = sc.exec(ctx)
+	_, err := sc.exec(ctx)
 	warnings, err := cleanupWarning(err)
 	if err != nil {
 		return diag.FromErr(err)
@@ -370,10 +364,7 @@ func (h handlerScriptResource) restoreOldResourceData(rd *schema.ResourceData, e
 }
 
 func (h handlerScriptResource) UpdateCommands(ctx context.Context, rd *schema.ResourceData, meta interface{}) (d diag.Diagnostics) {
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 
 	if h.readChanged(rd) {
 		warnings, err := cleanupWarning(h.read(ctx, rd, l))
@@ -392,14 +383,11 @@ func (h handlerScriptResource) Update(ctx context.Context, rd *schema.ResourceDa
 		return h.UpdateCommands(ctx, rd, meta)
 	}
 
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 	sc := h.newScript(rd, l, attrScriptLifecycleCommandUpdate)
 	oldOutput := cast.ToString(rd.Get(attrScriptOutput))
 	sc.stdin = strings.NewReader(oldOutput)
-	_, err = sc.exec(ctx)
+	_, err := sc.exec(ctx)
 	warnings, err := cleanupWarning(err)
 	if err != nil {
 		_ = h.restoreOldResourceData(rd, nil)
@@ -419,12 +407,9 @@ func (h handlerScriptResource) Delete(ctx context.Context, rd *schema.ResourceDa
 	if cast.ToString(rd.Get(attrScriptFaultyOutput)) != "" {
 		return
 	}
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 	sc := h.newScript(rd, l, attrScriptLifecycleCommandDelete)
-	_, err = sc.exec(ctx)
+	_, err := sc.exec(ctx)
 	warnings, err := cleanupWarning(err)
 	if err != nil {
 		return diag.FromErr(err)

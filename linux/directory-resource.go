@@ -154,10 +154,7 @@ func (handlerDirectoryResource) updateResourceData(d *directory, rd *schema.Reso
 }
 
 func (h handlerDirectoryResource) Read(ctx context.Context, rd *schema.ResourceData, meta interface{}) (dg diag.Diagnostics) {
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 
 	d, err := l.readDirectory(ctx, cast.ToString(rd.Get(attrDirectoryPath)))
 	if errors.Is(err, errPathNotExist) {
@@ -177,10 +174,7 @@ func (h handlerDirectoryResource) Read(ctx context.Context, rd *schema.ResourceD
 }
 
 func (h handlerDirectoryResource) Create(ctx context.Context, rd *schema.ResourceData, meta interface{}) (dg diag.Diagnostics) {
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 
 	d := h.newDirectory(rd)
 	if err := l.createDirectory(ctx, d); err != nil {
@@ -197,10 +191,7 @@ func (h handlerDirectoryResource) Create(ctx context.Context, rd *schema.Resourc
 }
 
 func (h handlerDirectoryResource) Update(ctx context.Context, rd *schema.ResourceData, meta interface{}) (dg diag.Diagnostics) {
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 
 	old, new := h.newDiffedDirectory(rd)
 	moved, err := l.updateDirectory(ctx, old, new)
@@ -216,10 +207,7 @@ func (h handlerDirectoryResource) Update(ctx context.Context, rd *schema.Resourc
 }
 
 func (h handlerDirectoryResource) Delete(ctx context.Context, rd *schema.ResourceData, meta interface{}) (d diag.Diagnostics) {
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 
 	if err := l.deleteDirectory(ctx, h.newDirectory(rd)); err != nil {
 		return diag.FromErr(err)

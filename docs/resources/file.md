@@ -39,7 +39,7 @@ resource "linux_file" "file" {
 - `mode` (String) File mode as three or four octal digits, for example `644`. Defaults to `644`.
 - `overwrite` (Boolean) If `true`, an existing file on the remote is replaced on create or update. Otherwise it is an error. Defaults to `false`.
 - `owner` (Number) ID of the user that owns the file. Defaults to `0`.
-- `provider_override` (Block List, Max: 1) SSH connection settings used by this object instead of the provider configuration, as a workaround for dynamic providers. It accepts the same arguments as the provider plus an `id`, which identifies the connection in the connection pool and for locking. (see [below for nested schema](#nestedblock--provider_override))
+- `provider_override` (Block List, Max: 1) SSH connection settings used by this object instead of the provider configuration, as a workaround for dynamic providers. It accepts the same arguments as the provider plus an `id`, which identifies the host: objects with the same `id` run their commands one at a time and share one SSH connection as long as their settings are identical. (see [below for nested schema](#nestedblock--provider_override))
 - `recycle_path` (String) Absolute path of a directory in which a directory named after the current unix timestamp and a random suffix is created to hold the file when it is destroyed. When empty, the file is deleted. Defaults to an empty string.
 
 ### Read-Only
@@ -51,7 +51,7 @@ resource "linux_file" "file" {
 
 Required:
 
-- `id` (String) Connection instance ID for locking purpose when defined in resource/datasource
+- `id` (String) Identifies the host. Objects with the same `id` run their commands one at a time, and share one SSH connection as long as their settings are identical. Settings that differ, for example while a setting changes, use separate connections that still take turns.
 
 Optional:
 

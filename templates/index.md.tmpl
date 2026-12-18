@@ -26,6 +26,6 @@ The SSH connection is only made when a resource or data source of this provider 
 
 ## Provider Override
 
-Resources and data sources also accept the connection settings directly, in a `provider_override` block, as a workaround for dynamic providers. The block takes the same arguments as the provider plus an `id`, which is used for connection pooling and locking.
+Resources and data sources also accept the connection settings directly, in a `provider_override` block, as a workaround for dynamic providers. The block takes the same arguments as the provider plus an `id`, which identifies the host: objects with the same `id` run their commands one at a time and share one SSH connection as long as their settings are identical. When the settings of an object change, the old and the new settings use separate connections that take turns, so an apply can destroy an object with its stored settings and create another with the new ones.
 
 {{ tffile "examples/provider/provider_override.tf" }}

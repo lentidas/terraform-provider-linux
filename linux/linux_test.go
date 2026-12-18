@@ -310,7 +310,7 @@ func testReadPool(t *testing.T, respond func(string) (string, string, int)) *lin
 			channel.Close()
 		}
 	}()
-	return &linuxPool{def: l, pool: make(map[string]*linux)}
+	return &linuxPool{def: l}
 }
 
 func TestLockGivesUpWhenContextEnds(t *testing.T) {

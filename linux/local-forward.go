@@ -128,12 +128,14 @@ func (l *linux) closeForwards() {
 
 func (lp *linuxPool) closeForwards() {
 	lp.mut.Lock()
+	// A connection that is added from now on starts closed, so a forward cannot open after the stop.
+	lp.closed = true
 	links := make([]*linux, 0, len(lp.pool)+1)
 	if lp.def != nil {
 		links = append(links, lp.def)
 	}
-	for _, l := range lp.pool {
-		links = append(links, l)
+	for _, group := range lp.pool {
+		links = append(links, group.variants...)
 	}
 	lp.mut.Unlock()
 

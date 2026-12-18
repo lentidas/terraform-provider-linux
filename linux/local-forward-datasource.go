@@ -70,10 +70,7 @@ type handlerLocalForwardDataSource struct {
 }
 
 func (h handlerLocalForwardDataSource) Read(ctx context.Context, rd *schema.ResourceData, meta interface{}) (d diag.Diagnostics) {
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 
 	host := rd.Get(attrLocalForwardLHost).(string)
 	port, err := l.lforwardTCP(ctx, forwardKey{

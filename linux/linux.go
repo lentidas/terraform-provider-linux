@@ -33,6 +33,8 @@ type linux struct {
 
 	comm      *ssh.Communicator
 	commMutex sync.Mutex
+	// shared replaces commMutex for connections that reach the same host through the same provider_override id.
+	shared *sync.Mutex
 
 	// connectMu serializes connecting and guards comm and unreachable.
 	connectMu   sync.Mutex
@@ -44,19 +46,6 @@ type linux struct {
 	fwdComm   *ssh.Communicator
 	forwards  map[forwardKey]*localForward
 	fwdClosed bool
-}
-
-func (l *linux) Equal(li *linux) (eq bool) {
-	if l == nil || li == nil {
-		return l == li
-	}
-
-	for k, v := range l.connInfo {
-		if li.connInfo[k] != v {
-			return false
-		}
-	}
-	return true
 }
 
 // communicator returns the connection, which is made by the first operation that needs it. A failed attempt is not
@@ -120,18 +109,22 @@ func (l *linux) connect(ctx context.Context) (*ssh.Communicator, error) {
 
 // lock waits for the communicator until ctx ends, so an operation stuck on the host cannot hold up a bounded one.
 func (l *linux) lock(ctx context.Context) (unlock func(), err error) {
+	mu := l.shared
+	if mu == nil {
+		mu = &l.commMutex
+	}
 	locked := make(chan struct{})
 	go func() {
-		l.commMutex.Lock()
+		mu.Lock()
 		close(locked)
 	}()
 	select {
 	case <-locked:
-		return l.commMutex.Unlock, nil
+		return mu.Unlock, nil
 	case <-ctx.Done():
 		go func() {
 			<-locked
-			l.commMutex.Unlock()
+			mu.Unlock()
 		}()
 		return nil, ctx.Err()
 	}

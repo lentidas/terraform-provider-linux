@@ -48,10 +48,7 @@ type handlerScriptDataSource struct {
 }
 
 func (h handlerScriptDataSource) Read(ctx context.Context, rd *schema.ResourceData, meta interface{}) (d diag.Diagnostics) {
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 
 	warnings, err := cleanupWarning(h.hsr.read(ctx, rd, l))
 	d = append(d, warnings...)
