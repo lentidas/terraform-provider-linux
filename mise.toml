@@ -22,7 +22,7 @@ run = '''
 released=$(sed -n 's/^[[:space:]]*"\.":[[:space:]]*"\([^"]*\)".*/\1/p' .release-please-manifest.json)
 [ -n "$released" ] || { echo "cannot read the last release from .release-please-manifest.json" >&2; exit 1; }
 version="${usage_version:-${released}+local.1}"
-go build -o "build/providers/registry.opentofu.org/lentidas/linux/${version}/$(go env GOOS)_$(go env GOARCH)/terraform-provider-linux_v${version}"
+go build -o ".build-cache/providers/registry.opentofu.org/lentidas/linux/${version}/$(go env GOOS)_$(go env GOARCH)/terraform-provider-linux_v${version}"
 echo "Built version ${version}"
 '''
 
@@ -40,10 +40,10 @@ run = "go test ./... github.com/hashicorp/terraform/communicator/..."
 [tasks.ssh-key]
 description = "Generate the throwaway SSH key pair of the acceptance tests, unless it already exists"
 run = '''
-if [ ! -f build/ssh/id_ed25519 ] || [ ! -f build/ssh/id_ed25519.pub ]; then
-  mkdir -p build/ssh
-  rm -f build/ssh/id_ed25519 build/ssh/id_ed25519.pub
-  ssh-keygen -q -t ed25519 -N "" -C terraform-provider-linux-tests -f build/ssh/id_ed25519
+if [ ! -f .build-cache/ssh/id_ed25519 ] || [ ! -f .build-cache/ssh/id_ed25519.pub ]; then
+  mkdir -p .build-cache/ssh
+  rm -f .build-cache/ssh/id_ed25519 .build-cache/ssh/id_ed25519.pub
+  ssh-keygen -q -t ed25519 -N "" -C terraform-provider-linux-tests -f .build-cache/ssh/id_ed25519
 fi
 '''
 
