@@ -4,6 +4,7 @@ resource "linux_script" "install_package" {
 
     host     = "127.0.0.1"
     port     = 22
+    host_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExampleEx"
     user     = "root"
     password = "root"
   }

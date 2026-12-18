@@ -21,6 +21,8 @@ const (
 	attrProviderPort    = "port"
 	attrProviderHostKey = "host_key"
 
+	attrProviderSkipHostKeyVerification = "skip_host_key_verification"
+
 	attrProviderUser        = "user"
 	attrProviderPassword    = "password"
 	attrProviderPrivateKey  = "private_key"
@@ -56,9 +58,18 @@ var schemaProvider = map[string]*schema.Schema{
 		Description: "The port to connect to. Defaults to `22`.",
 	},
 	attrProviderHostKey: {
-		Type:        schema.TypeString,
-		Optional:    true,
-		Description: "The public key from the remote host or the signing CA, used to verify the connection.",
+		Type:     schema.TypeString,
+		Optional: true,
+		Description: "The public key from the remote host or the signing CA, used to verify the connection. Required " +
+			"unless `skip_host_key_verification` is `true`. Give the key without the host name, in the format of an " +
+			"`authorized_keys` file, for example the output of `ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-`.",
+	},
+	attrProviderSkipHostKeyVerification: {
+		Type:     schema.TypeBool,
+		Optional: true,
+		Description: "Set to `true` to accept any host key, for the host and the bastion host, which lets anyone who " +
+			"can intercept the connection impersonate the host. It cannot be combined with `host_key` or " +
+			"`bastion_host_key`.",
 	},
 
 	attrProviderUser: {
@@ -169,6 +180,8 @@ func newLinuxFromSchema(d *schema.ResourceData) (l *linux, err error) {
 		attrProviderHost:    cast.ToString(d.Get(attrProviderHost)),
 		attrProviderPort:    cast.ToString(d.Get(attrProviderPort)),
 		attrProviderHostKey: cast.ToString(d.Get(attrProviderHostKey)),
+
+		attrProviderSkipHostKeyVerification: cast.ToString(d.Get(attrProviderSkipHostKeyVerification)),
 
 		attrProviderUser:        cast.ToString(d.Get(attrProviderUser)),
 		attrProviderPassword:    cast.ToString(d.Get(attrProviderPassword)),

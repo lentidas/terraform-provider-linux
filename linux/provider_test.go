@@ -62,7 +62,7 @@ func testAccLinuxProviderUnknownValueConf(t *testing.T) (s string) {
 		    
 		    connection {
 		        type = "ssh"
-		        {{- .Provider1.Serialize | nindent 8 }}
+		        {{- (.Provider1.Copy.Without "skip_host_key_verification").Serialize | nindent 8 }}
 		    }
 		    
 		    provisioner "remote-exec" {

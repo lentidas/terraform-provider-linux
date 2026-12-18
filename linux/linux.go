@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/terraform/communicator/remote"
 	"github.com/hashicorp/terraform/communicator/ssh"
 	"github.com/hashicorp/terraform/terraform"
+	"github.com/spf13/cast"
 	cryptossh "golang.org/x/crypto/ssh"
 )
 
@@ -61,7 +62,30 @@ func (l *linux) communicator(ctx context.Context) (*ssh.Communicator, error) {
 	return l.comm, l.commErr
 }
 
+// checkHostKey refuses a connection that would not verify the host, unless that was asked for explicitly. It runs when
+// connecting, not when configuring, since the settings of a resource can override those of the provider.
+func checkHostKey(connInfo map[string]string) error {
+	if cast.ToBool(connInfo[attrProviderSkipHostKeyVerification]) {
+		for _, attr := range []string{attrProviderHostKey, attrProviderBastionHostKey} {
+			if connInfo[attr] != "" {
+				return fmt.Errorf("%s cannot be combined with %s: either verify the host or skip the verification",
+					attrProviderSkipHostKeyVerification, attr)
+			}
+		}
+		return nil
+	}
+	if connInfo[attrProviderHostKey] == "" {
+		return fmt.Errorf("the host key of %s is not set, so the host cannot be verified: set %s to its public key, "+
+			"for example the output of `ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-`, or set %s to true to accept "+
+			"any host key", connInfo[attrProviderHost], attrProviderHostKey, attrProviderSkipHostKeyVerification)
+	}
+	return nil
+}
+
 func (l *linux) connect(ctx context.Context) (*ssh.Communicator, error) {
+	if err := checkHostKey(l.connInfo); err != nil {
+		return nil, err
+	}
 	comm, err := ssh.NewNoPty(&terraform.InstanceState{Ephemeral: terraform.EphemeralState{ConnInfo: l.connInfo}})
 	if err != nil {
 		return nil, err
