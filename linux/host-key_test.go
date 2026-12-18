@@ -111,7 +111,7 @@ func TestSkipHostKeyVerificationReachesTheConnection(t *testing.T) {
 			"id": "x", "host": "192.0.2.1", "skip_host_key_verification": true,
 		}},
 	})
-	override, err := getLinux(&linuxPool{def: l, pool: make(map[string]*linux)}, rd)
+	override, err := getLinux(&linuxPool{def: l}, rd)
 	require.NoError(t, err)
 	require.Equal(t, "true", override.connInfo["skip_host_key_verification"])
 }

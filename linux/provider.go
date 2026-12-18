@@ -14,7 +14,8 @@ const (
 	// Shared by every resource and data source that accepts a provider_override block.
 	descProviderOverride = "SSH connection settings used by this object instead of the provider configuration, as a " +
 		"workaround for dynamic providers. It accepts the same arguments as the provider plus an `id`, which " +
-		"identifies the connection in the connection pool and for locking."
+		"identifies the host: objects with the same `id` run their commands one at a time and share one SSH " +
+		"connection as long as their settings are identical."
 
 	attrProviderHost    = "host"
 	attrProviderPort    = "port"
@@ -162,7 +163,7 @@ var subSchemaProviderOverride = func() (m map[string]*schema.Schema) {
 	m = map[string]*schema.Schema{
 		attrProviderID: {
 			Type:        schema.TypeString,
-			Description: "Connection instance ID for locking purpose when defined in resource/datasource",
+			Description: "Identifies the host. Objects with the same `id` run their commands one at a time, and share one SSH connection as long as their settings are identical. Settings that differ, for example while a setting changes, use separate connections that still take turns.",
 			Required:    true,
 		},
 	}
@@ -213,7 +214,7 @@ func getLinux(lp *linuxPool, d *schema.ResourceData) (l *linux, err error) {
 	}
 
 	con = cast.ToStringMapString(pro[0])
-	return lp.getOrSet(con[attrProviderID], &linux{connInfo: con})
+	return lp.getOrSet(con[attrProviderID], con), nil
 }
 
 func Provider() *schema.Provider {
@@ -224,7 +225,7 @@ func Provider() *schema.Provider {
 			if err != nil {
 				return nil, diag.FromErr(err)
 			}
-			pool := &linuxPool{def: l, pool: make(map[string]*linux)}
+			pool := &linuxPool{def: l}
 			// A stop request (Ctrl-C, or the end of a command in the test harness) is the only signal the SDK gives; the
 			// forwards of a plugin process that is killed end with it.
 			if stop, ok := schema.StopContext(ctx); ok {

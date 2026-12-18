@@ -36,7 +36,7 @@ resource "linux_directory" "directory" {
 - `mode` (String) Directory mode as three or four octal digits, for example `755`. Defaults to `755`.
 - `overwrite` (Boolean) If `true`, an existing directory on the remote is reused on create or update, and its owner and mode are set, instead of being an error. On create its contents are never touched; when `path` changes to an existing directory, the contents are merged into it. Defaults to `false`.
 - `owner` (Number) ID of the user that owns the directory. Defaults to `0`.
-- `provider_override` (Block List, Max: 1) SSH connection settings used by this object instead of the provider configuration, as a workaround for dynamic providers. It accepts the same arguments as the provider plus an `id`, which identifies the connection in the connection pool and for locking. (see [below for nested schema](#nestedblock--provider_override))
+- `provider_override` (Block List, Max: 1) SSH connection settings used by this object instead of the provider configuration, as a workaround for dynamic providers. It accepts the same arguments as the provider plus an `id`, which identifies the host: objects with the same `id` run their commands one at a time and share one SSH connection as long as their settings are identical. (see [below for nested schema](#nestedblock--provider_override))
 - `recycle_path` (String) Absolute path of a directory in which a directory named after the current unix timestamp and a random suffix is created to hold the directory when it is destroyed. When empty, the directory is deleted. Defaults to an empty string.
 
 ### Read-Only
@@ -48,7 +48,7 @@ resource "linux_directory" "directory" {
 
 Required:
 
-- `id` (String) Connection instance ID for locking purpose when defined in resource/datasource
+- `id` (String) Identifies the host. Objects with the same `id` run their commands one at a time, and share one SSH connection as long as their settings are identical. Settings that differ, for example while a setting changes, use separate connections that still take turns.
 
 Optional:
 

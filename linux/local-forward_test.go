@@ -349,7 +349,7 @@ func TestLocalForwardReplacesItselfAfterTheTransportDrops(t *testing.T) {
 
 func TestLocalForwardDataSourceReusesTheForwardAndReportsItsPort(t *testing.T) {
 	f := newForwardFixture(t)
-	pool := &linuxPool{def: f.l, pool: make(map[string]*linux)}
+	pool := &linuxPool{def: f.l}
 	ds := localforwardDataSource()
 	key := f.key(t, 0)
 	config := map[string]interface{}{
@@ -407,7 +407,7 @@ func TestProviderStopClosesTheLocalForwards(t *testing.T) {
 // Without local_host the forward must not be reachable from other machines.
 func TestLocalForwardDataSourceListensOnLoopbackByDefault(t *testing.T) {
 	f := newForwardFixture(t)
-	pool := &linuxPool{def: f.l, pool: make(map[string]*linux)}
+	pool := &linuxPool{def: f.l}
 	ds := localforwardDataSource()
 	key := f.key(t, 0)
 

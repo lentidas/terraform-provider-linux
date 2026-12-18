@@ -48,7 +48,7 @@ resource "linux_script" "install_package" {
 - `__faulty_output__` (String) Internal state used by the provider to mark failed `read` commands. It cannot be set.
 - `environment` (Map of String) Environment variables available to each lifecycle command.
 - `interpreter` (List of String) Interpreter used to run each lifecycle command, as a program followed by its arguments. The path of the uploaded script is appended as the last argument. When empty, the script is executed directly, using its `#!` line or `/bin/sh`. The script is uploaded readable by the connecting user only, so an interpreter that switches user, such as `sudo -u`, cannot read it. Changing it follows the rules described in [Updating the instructions](#updating-the-instructions).
-- `provider_override` (Block List, Max: 1) SSH connection settings used by this object instead of the provider configuration, as a workaround for dynamic providers. It accepts the same arguments as the provider plus an `id`, which identifies the connection in the connection pool and for locking. (see [below for nested schema](#nestedblock--provider_override))
+- `provider_override` (Block List, Max: 1) SSH connection settings used by this object instead of the provider configuration, as a workaround for dynamic providers. It accepts the same arguments as the provider plus an `id`, which identifies the host: objects with the same `id` run their commands one at a time and share one SSH connection as long as their settings are identical. (see [below for nested schema](#nestedblock--provider_override))
 - `sensitive_environment` (Map of String, Sensitive) Like `environment`, but marked sensitive so Terraform hides the values in its output. On a duplicate name, the value defined here wins. The provider keeps the values out of its own logs, error messages and the internal `__faulty_output__` and `__dirty_output__` attributes; the map itself is stored in state, marked sensitive. On the host, they are uploaded to an exclusive `0700` directory next to the script in a `0600` file, which is sourced and removed just before the script starts, so they never appear on a command line. A failure to remove the directory is reported as a warning once the commands succeeded, and as an error otherwise. A command that prints them can still expose them in `output`.
 - `triggers` (Map of String) Values whose changes force the resource to be recreated, like `triggers` of `null_resource`.
 - `working_directory` (String) Directory in which each lifecycle command runs. It is created if it does not exist. Defaults to `.`.
@@ -77,7 +77,7 @@ Optional:
 
 Required:
 
-- `id` (String) Connection instance ID for locking purpose when defined in resource/datasource
+- `id` (String) Identifies the host. Objects with the same `id` run their commands one at a time, and share one SSH connection as long as their settings are identical. Settings that differ, for example while a setting changes, use separate connections that still take turns.
 
 Optional:
 

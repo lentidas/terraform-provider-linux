@@ -1,28 +1,47 @@
 package linux
 
 import (
-	"fmt"
+	"maps"
 	"sync"
 )
 
 type linuxPool struct {
 	mut sync.Mutex
 
-	def  *linux
-	pool map[string]*linux
+	def    *linux
+	pool   map[string]*linuxGroup
+	closed bool
 }
 
-func (lp *linuxPool) getOrSet(id string, l *linux) (*linux, error) {
+// linuxGroup holds the connections of one provider_override id. An object can carry other settings than another one
+// with the same id, for example while the settings change and a replaced object is destroyed with the old ones, so each
+// distinct set of settings gets its own connection. They share one lock because they reach the same host.
+type linuxGroup struct {
+	commMutex sync.Mutex
+	variants  []*linux
+}
+
+// getOrSet returns the connection for these settings, which is shared by every object that uses the same id and the
+// same settings.
+func (lp *linuxPool) getOrSet(id string, connInfo map[string]string) *linux {
 	lp.mut.Lock()
 	defer lp.mut.Unlock()
 
-	lg, ok := lp.pool[id]
+	if lp.pool == nil {
+		lp.pool = make(map[string]*linuxGroup)
+	}
+	group, ok := lp.pool[id]
 	if !ok {
-		lp.pool[id] = l
-		return l, nil
+		group = &linuxGroup{}
+		lp.pool[id] = group
 	}
-	if !lg.Equal(l) {
-		return nil, fmt.Errorf("conflicting connection")
+	for _, l := range group.variants {
+		if maps.Equal(l.connInfo, connInfo) {
+			return l
+		}
 	}
-	return lg, nil
+
+	l := &linux{connInfo: maps.Clone(connInfo), shared: &group.commMutex, fwdClosed: lp.closed}
+	group.variants = append(group.variants, l)
+	return l
 }

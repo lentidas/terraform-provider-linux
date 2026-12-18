@@ -57,7 +57,7 @@ resource "linux_script" "use_forward" {
 
 - `local_host` (String) Local address to listen on. The default, `127.0.0.1`, only accepts connections from this machine. Use `0.0.0.0` to accept connections on every network interface, which lets other machines use the credentials of the SSH connection through the forward.
 - `local_port` (Number) Local port to listen on. The default, `0`, picks a random free port.
-- `provider_override` (Block List, Max: 1) SSH connection settings used by this object instead of the provider configuration, as a workaround for dynamic providers. It accepts the same arguments as the provider plus an `id`, which identifies the connection in the connection pool and for locking. (see [below for nested schema](#nestedblock--provider_override))
+- `provider_override` (Block List, Max: 1) SSH connection settings used by this object instead of the provider configuration, as a workaround for dynamic providers. It accepts the same arguments as the provider plus an `id`, which identifies the host: objects with the same `id` run their commands one at a time and share one SSH connection as long as their settings are identical. (see [below for nested schema](#nestedblock--provider_override))
 
 ### Read-Only
 
@@ -70,7 +70,7 @@ resource "linux_script" "use_forward" {
 
 Required:
 
-- `id` (String) Connection instance ID for locking purpose when defined in resource/datasource
+- `id` (String) Identifies the host. Objects with the same `id` run their commands one at a time, and share one SSH connection as long as their settings are identical. Settings that differ, for example while a setting changes, use separate connections that still take turns.
 
 Optional:
 
