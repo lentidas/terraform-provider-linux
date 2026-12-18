@@ -160,7 +160,7 @@ mise run build-local
 ```hcl
 provider_installation {
   filesystem_mirror {
-    path    = "/absolute/path/to/terraform-provider-linux/build/providers"
+    path    = "/absolute/path/to/terraform-provider-linux/.build-cache/providers"
     include = ["registry.opentofu.org/lentidas/linux"]
   }
   direct {
@@ -188,7 +188,7 @@ Then require that version in your configuration (`version = "0.9.1+local.1"` or 
 
 The acceptance tests need an SSH server that root can log in to. [`build/docker`](build/docker) defines a disposable SSH server: it is based on Debian running OpenSSH, built locally without a third-party image, and with `/bin/sh` left as dash like on a stock Debian host. It authorizes a throwaway ed25519 key and the password `root`.
 
-`mise run ssh-key` generates the key pair into the git-ignored `build/ssh` directory when it does not exist, so no private key is committed; the tests read it from there, or from `TEST_ACC_LINUX_PROVIDER_PRIVATE_KEY_FILE`, and fall back to the password without it. The server listens on `127.0.0.1:2222` only, and `testacc` points the tests there through `TEST_ACC_LINUX_PROVIDER_HOST` and `TEST_ACC_LINUX_PROVIDER_PORT` (see `mise.toml`). Docker and Docker Compose are required, and mise installs the OpenTofu CLI that the tests drive at the version pinned in `mise.toml`.
+`mise run ssh-key` generates the key pair into the git-ignored `.build-cache/ssh` directory when it does not exist, so no private key is committed; the tests read it from there, or from `TEST_ACC_LINUX_PROVIDER_PRIVATE_KEY_FILE`, and fall back to the password without it. The server listens on `127.0.0.1:2222` only, and `testacc` points the tests there through `TEST_ACC_LINUX_PROVIDER_HOST` and `TEST_ACC_LINUX_PROVIDER_PORT` (see `mise.toml`). Docker and Docker Compose are required, and mise installs the OpenTofu CLI that the tests drive at the version pinned in `mise.toml`.
 
 The acceptance tests do not verify the host key of the server, because the disposable server generates it when it starts; the unit tests cover the verification.
 
