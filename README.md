@@ -169,7 +169,7 @@ provider_installation {
 }
 ```
 
-Then require that version in your configuration (`version = "0.9.1+local.1"` or a range such as `>= 0.9.1`; a requirement for the plain `0.9.1` does not match a build) and run `TF_CLI_CONFIG_FILE=/path/to/mirror.tfrc tofu init`. Only this provider is restricted to the mirror; other providers are installed as usual.
+Then require that version in your configuration (`version = "0.9.1+local.1"` or a range such as `>= 0.9.1`; a requirement for the plain `0.9.1` does not match a build) and run `TF_CLI_CONFIG_FILE=/path/to/mirror.tfrc tofu init` (`tofu plan` and `tofu apply` also need the `TF_CLI_CONFIG_FILE` environment variable set). Only this provider is restricted to the mirror; other providers are installed as usual.
 
 ### Tasks
 
