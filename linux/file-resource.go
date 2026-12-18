@@ -180,10 +180,7 @@ func (handlerFileResource) updateResourceData(f *file, rd *schema.ResourceData) 
 }
 
 func (h handlerFileResource) Read(ctx context.Context, rd *schema.ResourceData, meta interface{}) (d diag.Diagnostics) {
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 	f, err := l.readFile(ctx, cast.ToString(rd.Get(attrFilePath)), cast.ToBool(rd.Get(attrFileIgnoreContent)))
 	if errors.Is(err, errPathNotExist) {
 		rd.SetId("")
@@ -202,10 +199,7 @@ func (h handlerFileResource) Read(ctx context.Context, rd *schema.ResourceData, 
 }
 
 func (h handlerFileResource) Create(ctx context.Context, rd *schema.ResourceData, meta interface{}) (d diag.Diagnostics) {
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 	f := h.newFile(rd)
 	if err := l.createFile(ctx, f); err != nil {
 		return diag.FromErr(err)
@@ -221,10 +215,7 @@ func (h handlerFileResource) Create(ctx context.Context, rd *schema.ResourceData
 }
 
 func (h handlerFileResource) Update(ctx context.Context, rd *schema.ResourceData, meta interface{}) (d diag.Diagnostics) {
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 
 	old, new := h.newDiffedFile(rd)
 	moved, err := l.updateFile(ctx, old, new)
@@ -240,10 +231,7 @@ func (h handlerFileResource) Update(ctx context.Context, rd *schema.ResourceData
 }
 
 func (h handlerFileResource) Delete(ctx context.Context, rd *schema.ResourceData, meta interface{}) (d diag.Diagnostics) {
-	l, err := getLinux(meta.(*linuxPool), rd)
-	if err != nil {
-		return diag.FromErr(err)
-	}
+	l := getLinux(meta.(*linuxPool), rd)
 
 	if err := l.deleteFile(ctx, h.newFile(rd)); err != nil {
 		return diag.FromErr(err)

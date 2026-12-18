@@ -205,16 +205,14 @@ func newLinuxFromSchema(d *schema.ResourceData) (l *linux, err error) {
 	return &linux{connInfo: connInfo}, nil
 }
 
-func getLinux(lp *linuxPool, d *schema.ResourceData) (l *linux, err error) {
-	var con map[string]string
-
+func getLinux(lp *linuxPool, d *schema.ResourceData) *linux {
 	pro := cast.ToSlice(d.Get(attrScriptProviderOverride))
 	if len(pro) <= 0 {
-		return lp.def, nil
+		return lp.def
 	}
 
-	con = cast.ToStringMapString(pro[0])
-	return lp.getOrSet(con[attrProviderID], con), nil
+	con := cast.ToStringMapString(pro[0])
+	return lp.getOrSet(con[attrProviderID], con)
 }
 
 func Provider() *schema.Provider {

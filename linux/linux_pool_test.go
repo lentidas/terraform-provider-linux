@@ -27,9 +27,7 @@ func overrideData(t *testing.T, override map[string]interface{}) *schema.Resourc
 
 func mustGetLinux(t *testing.T, pool *linuxPool, override map[string]interface{}) *linux {
 	t.Helper()
-	l, err := getLinux(pool, overrideData(t, override))
-	require.NoError(t, err)
-	return l
+	return getLinux(pool, overrideData(t, override))
 }
 
 // A stored override and a configured one can name the same host with different settings in one apply, for example when a
