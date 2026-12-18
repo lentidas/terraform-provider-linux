@@ -469,5 +469,8 @@ func scriptResource() *schema.Resource {
 		UpdateContext: h.Update,
 		DeleteContext: h.Delete,
 		CustomizeDiff: h.CustomizeDiff,
+
+		SchemaVersion:  1,
+		StateUpgraders: stateUpgradersV0(schemaScriptResource),
 	}
 }

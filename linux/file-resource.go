@@ -249,5 +249,8 @@ func fileResource() *schema.Resource {
 		UpdateContext: hfr.Update,
 		DeleteContext: hfr.Delete,
 		CustomizeDiff: checkProviderOverrideHostKey,
+
+		SchemaVersion:  1,
+		StateUpgraders: stateUpgradersV0(schemaFileResource),
 	}
 }
