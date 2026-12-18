@@ -2,7 +2,6 @@ package linux
 
 import (
 	"context"
-	"sync"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -202,7 +201,7 @@ func newLinuxFromSchema(d *schema.ResourceData) (l *linux, err error) {
 		attrProviderScriptPath: cast.ToString(d.Get(attrProviderScriptPath)),
 		attrProviderTimeout:    cast.ToString(d.Get(attrProviderTimeout)),
 	}
-	return &linux{connInfo: connInfo, commOnce: sync.Once{}}, nil
+	return &linux{connInfo: connInfo}, nil
 }
 
 func getLinux(lp *linuxPool, d *schema.ResourceData) (l *linux, err error) {
@@ -214,7 +213,7 @@ func getLinux(lp *linuxPool, d *schema.ResourceData) (l *linux, err error) {
 	}
 
 	con = cast.ToStringMapString(pro[0])
-	return lp.getOrSet(con[attrProviderID], &linux{connInfo: con, commOnce: sync.Once{}})
+	return lp.getOrSet(con[attrProviderID], &linux{connInfo: con})
 }
 
 func Provider() *schema.Provider {

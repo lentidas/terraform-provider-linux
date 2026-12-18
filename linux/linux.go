@@ -32,9 +32,11 @@ type linux struct {
 	connInfo map[string]string
 
 	comm      *ssh.Communicator
-	commErr   error
-	commOnce  sync.Once
 	commMutex sync.Mutex
+
+	// connectMu serializes connecting and guards comm and unreachable.
+	connectMu   sync.Mutex
+	unreachable error
 
 	// Forwards live on their own connection, so cancelling a command, which closes its connection, leaves them up.
 	fwdSetup  sync.Mutex // serializes opening forwards
@@ -57,9 +59,29 @@ func (l *linux) Equal(li *linux) (eq bool) {
 	return true
 }
 
+// communicator returns the connection, which is made by the first operation that needs it. A failed attempt is not
+// remembered, since the next one may succeed, for example when the host was not ready yet or the operation that tried
+// was cancelled. The exception is a host that did not answer within the timeout, which would otherwise cost the whole
+// timeout again for every operation that follows.
 func (l *linux) communicator(ctx context.Context) (*ssh.Communicator, error) {
-	l.commOnce.Do(func() { l.comm, l.commErr = l.connect(ctx) })
-	return l.comm, l.commErr
+	l.connectMu.Lock()
+	defer l.connectMu.Unlock()
+
+	if l.comm != nil {
+		return l.comm, nil
+	}
+	if l.unreachable != nil {
+		return nil, l.unreachable
+	}
+	comm, err := l.connect(ctx)
+	if err != nil {
+		if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+			l.unreachable = err
+		}
+		return nil, err
+	}
+	l.comm = comm
+	return comm, nil
 }
 
 // checkHostKey refuses a connection that would not verify the host, unless that was asked for explicitly. It runs when
