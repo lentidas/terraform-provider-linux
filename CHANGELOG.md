@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.11.0](https://github.com/lentidas/terraform-provider-linux/compare/v0.10.4...v0.11.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* requires a host key unless the verification is turned off
+* a configuration that does not set `host_key` fails to connect. Set `host_key` to the public key of the host, for example the output of `ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-`, or set `skip_host_key_verification = true` to keep accepting any key.
+* binds local forwards to loopback by default
+* a `linux_local_forward` that does not set `local_host` now listens on `127.0.0.1` only. Set `local_host = "0.0.0.0"` to keep accepting connections on every network interface.
+
+### Bug Fixes
+
+* binds local forwards to loopback by default ([c1d5a31](https://github.com/lentidas/terraform-provider-linux/commit/c1d5a31628569dce43be8af490733843d4394941))
+* binds local forwards to loopback by default ([c757cdc](https://github.com/lentidas/terraform-provider-linux/commit/c757cdc00479b186f8619aaa2ea4b3f6b89edae4))
+* connects again after a failed attempt instead of remembering it ([bf629a9](https://github.com/lentidas/terraform-provider-linux/commit/bf629a9f0bccef38306bdc7b355cbba6ee7e607e))
+* connects again after a failed attempt instead of remembering it ([59c93b1](https://github.com/lentidas/terraform-provider-linux/commit/59c93b1b26d5821da3b5f73146d5cfdcc7feb1d9))
+* requires a host key unless the verification is turned off ([ba77d6d](https://github.com/lentidas/terraform-provider-linux/commit/ba77d6d7fc5c576350740e63a32bfbf699dc5e05))
+* requires a host key unless the verification is turned off ([02d7cf5](https://github.com/lentidas/terraform-provider-linux/commit/02d7cf56324c8aaab4163b5f55762f075aebe204))
+
+
+### Miscellaneous Chores
+
+* merge pull request [#45](https://github.com/lentidas/terraform-provider-linux/issues/45) from lentidas/fix/local-forward-loopback-default ([c1d5a31](https://github.com/lentidas/terraform-provider-linux/commit/c1d5a31628569dce43be8af490733843d4394941))
+* merge pull request [#46](https://github.com/lentidas/terraform-provider-linux/issues/46) from lentidas/fix/require-host-key ([ba77d6d](https://github.com/lentidas/terraform-provider-linux/commit/ba77d6d7fc5c576350740e63a32bfbf699dc5e05))
+* merge pull request [#47](https://github.com/lentidas/terraform-provider-linux/issues/47) from lentidas/fix/connect-retry-after-failure ([bf629a9](https://github.com/lentidas/terraform-provider-linux/commit/bf629a9f0bccef38306bdc7b355cbba6ee7e607e))
+
 ## [0.10.4](https://github.com/lentidas/terraform-provider-linux/compare/v0.10.3...v0.10.4) (2026-12-17)
 
 
