@@ -24,11 +24,15 @@ import (
 
 var testAccProviders map[string]*schema.Provider
 
+// The host key of the disposable test server is generated when it starts, so the acceptance tests do not verify it. The
+// unit tests cover the verification. The `connection` blocks of Terraform itself, which the templates fill from the
+// same settings, do not know the argument and leave it out.
 var testAccProvider = tfmap{
-	attrProviderHost:     `"127.0.0.1"`,
-	attrProviderPort:     `22`,
-	attrProviderUser:     `"root"`,
-	attrProviderPassword: `"root"`,
+	attrProviderHost:                    `"127.0.0.1"`,
+	attrProviderPort:                    `22`,
+	attrProviderUser:                    `"root"`,
+	attrProviderPassword:                `"root"`,
+	attrProviderSkipHostKeyVerification: `true`,
 }
 
 // The default provider of the provider override tests. It must never be reached, because the resources under test
@@ -68,6 +72,7 @@ func TestSSHConnectionTimeout(t *testing.T) {
 
 			l := &linux{connInfo: map[string]string{
 				"host": host, "port": port, "user": "test", "agent": "false", "timeout": "100ms",
+				"skip_host_key_verification": "true",
 			}}
 			if name == "stalled bastion handshake" {
 				l.connInfo["bastion_host"] = host

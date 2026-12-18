@@ -107,6 +107,7 @@ You can also install a release archive by hand, for example on a machine without
 provider "linux" {
     host = "127.0.0.1"
     port = 22
+    host_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExampleEx"
     user = "root"
     password = "root"
 }
@@ -152,6 +153,18 @@ resource "linux_script" "install_package" {
     }
 }
 ```
+
+### Host key verification
+
+The provider only connects to a host whose key it can verify, so a connection needs `host_key`: the public key of the host, or of the certificate authority that signed it, without the host name. It also applies to a bastion host, which uses `bastion_host_key` and otherwise the same `host_key`. This works in a `provider_override` block too. The key of a host is printed by:
+
+```shell
+ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-
+```
+
+Compare it with a key you trust, for example the fingerprint that the console of a new machine shows, before putting it in the configuration. Setting `skip_host_key_verification = true` instead accepts any key, which lets whoever can intercept the connection impersonate the host. It cannot be combined with `host_key` or `bastion_host_key`.
+
+Earlier versions accepted any host key when `host_key` was not set. After upgrading, a configuration without it fails to connect and the error names the missing setting; add the key, or the `skip_host_key_verification` argument if you accept the risk.
 
 ### SSH connection timeout
 
@@ -238,6 +251,8 @@ Then require that version in your configuration (`version = "0.9.1+local.1"` or 
 The acceptance tests need an SSH server that root can log in to. [`build/docker`](build/docker) defines a disposable SSH server: it is based on Debian running OpenSSH, built locally without a third-party image, and with `/bin/sh` left as dash like on a stock Debian host. It authorizes a throwaway ed25519 key and the password `root`.
 
 `mise run ssh-key` generates the key pair into the git-ignored `build/ssh` directory when it does not exist, so no private key is committed; the tests read it from there, or from `TEST_ACC_LINUX_PROVIDER_PRIVATE_KEY_FILE`, and fall back to the password without it. The server listens on `127.0.0.1:2222` only, and `testacc` points the tests there through `TEST_ACC_LINUX_PROVIDER_HOST` and `TEST_ACC_LINUX_PROVIDER_PORT` (see `mise.toml`). Docker and Docker Compose are required, and mise installs the OpenTofu CLI that the tests drive at the version pinned in `mise.toml`.
+
+The acceptance tests do not verify the host key of the server, because the disposable server generates it when it starts; the unit tests cover the verification.
 
 The tests refuse to run with `TF_ACC` set unless `TEST_ACC_LINUX_PROVIDER_HOST` names the server, so they cannot fall back to a real SSH server by accident. To run them against another machine, set the `TEST_ACC_LINUX_PROVIDER_*` variables [read by the test code](linux/linux_test.go) yourself and call `go test` directly with `TF_ACC=1`.
 

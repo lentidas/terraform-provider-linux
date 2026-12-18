@@ -55,7 +55,7 @@ func testAccLinuxFileBasicConfig(t *testing.T, conf tfConf) (s string) {
 		resource "null_resource" "destroy_validator" {
 		    connection {
 		        type = "ssh"
-		        {{- .Provider.Serialize | nindent 8 }}
+		        {{- (.Provider.Copy.Without "skip_host_key_verification").Serialize | nindent 8 }}
 		    }
 		    provisioner "remote-exec" {
 		        when = destroy
@@ -85,7 +85,7 @@ func testAccLinuxFileBasicConfig(t *testing.T, conf tfConf) (s string) {
 		    }
 		    connection {
 		        type = "ssh"
-		        {{- .Provider.Serialize | nindent 8 }}
+		        {{- (.Provider.Copy.Without "skip_host_key_verification").Serialize | nindent 8 }}
 		    }
 		    provisioner "file" {
 		        content = self.triggers["content"]
@@ -169,7 +169,7 @@ func testAccLinuxFileOverrideConfig(t *testing.T, conf tfConf) (s string) {
 		    }
 		    connection {
 		        type = "ssh"
-		        {{- .Provider.Serialize | nindent 8 }}
+		        {{- (.Provider.Copy.Without "skip_host_key_verification").Serialize | nindent 8 }}
 		    }
 		    provisioner "remote-exec" {
 		        inline = [ "mkdir -p ${ dirname(self.triggers["path"]) }" ]
@@ -198,7 +198,7 @@ func testAccLinuxFileOverrideConfig(t *testing.T, conf tfConf) (s string) {
 		    }
 		    connection {
 		        type = "ssh"
-		        {{- .Provider.Serialize | nindent 8 }}
+		        {{- (.Provider.Copy.Without "skip_host_key_verification").Serialize | nindent 8 }}
 		    }
 		    provisioner "file" {
 		        content = self.triggers["content"]
@@ -271,7 +271,7 @@ func testAccLinuxFileIgnoreContentConfig(t *testing.T, conf tfConf) (s string) {
 
 		    connection {
 		        type = "ssh"
-		        {{- .Provider.Serialize | nindent 8 }}
+		        {{- (.Provider.Copy.Without "skip_host_key_verification").Serialize | nindent 8 }}
 		    }
 		    
 		    provisioner "remote-exec" {
@@ -290,7 +290,7 @@ func testAccLinuxFileIgnoreContentConfig(t *testing.T, conf tfConf) (s string) {
 		    }
 		    connection {
 		        type = "ssh"
-		        {{- .Provider.Serialize | nindent 8 }}
+		        {{- (.Provider.Copy.Without "skip_host_key_verification").Serialize | nindent 8 }}
 		    }
 		    provisioner "file" {
 		        content = local.new_content
@@ -354,7 +354,7 @@ func testAccLinuxFileRecyclePathConfig(t *testing.T, conf tfConf) (s string) {
 		    }
 		    connection {
 		        type = "ssh"
-		        {{- .Provider.Serialize | nindent 8 }}
+		        {{- (.Provider.Copy.Without "skip_host_key_verification").Serialize | nindent 8 }}
 		    }
 		    provisioner "remote-exec" {
 		        when = destroy
@@ -385,7 +385,7 @@ func testAccLinuxFileRecyclePathConfig(t *testing.T, conf tfConf) (s string) {
 		    }
 		    connection {
 		        type = "ssh"
-		        {{- .Provider.Serialize | nindent 8 }}
+		        {{- (.Provider.Copy.Without "skip_host_key_verification").Serialize | nindent 8 }}
 		    }
 		    provisioner "file" {
 		        content = self.triggers["content"]

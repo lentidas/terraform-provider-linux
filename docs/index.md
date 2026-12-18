@@ -14,6 +14,8 @@ Manages Linux hosts over SSH: files, directories and arbitrary resources describ
 provider "linux" {
   host     = "127.0.0.1"
   port     = 22
+  # The public key of the host, for example from `ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-`.
+  host_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExampleEx"
   user     = "root"
   password = "root"
 }
@@ -35,13 +37,20 @@ provider "linux" {
 - `bastion_user` (String) The user for the connection to the bastion host. Defaults to the value of the `user` field.
 - `certificate` (String) The contents of a signed CA Certificate. The certificate argument must be used in conjunction with a `private_key`. These can be loaded from a file on disk using the the `file` function.
 - `host` (String) The address of the resource to connect to.
-- `host_key` (String) The public key from the remote host or the signing CA, used to verify the connection.
+- `host_key` (String) The public key from the remote host or the signing CA, used to verify the connection. Required unless `skip_host_key_verification` is `true`. Give the key without the host name, in the format of an `authorized_keys` file, for example the output of `ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-`.
 - `password` (String, Sensitive) The password we should use for the connection.
 - `port` (Number) The port to connect to. Defaults to `22`.
 - `private_key` (String, Sensitive) The contents of an SSH key to use for the connection. These can be loaded from a file on disk using the `file` function. This takes preference over the `password` if provided.
 - `script_path` (String) The path used to copy scripts meant for remote execution.
+- `skip_host_key_verification` (Boolean) Set to `true` to accept any host key, for the host and the bastion host, which lets anyone who can intercept the connection impersonate the host. It cannot be combined with `host_key` or `bastion_host_key`.
 - `timeout` (String) The timeout to wait for the connection to become available. Should be provided as a string like `30s` or `5m`. Defaults to 5 minutes.
 - `user` (String) The user that we should use for the connection. Defaults to `root`.
+
+## Host Key Verification
+
+The provider only connects to a host whose key it can verify, so `host_key` has to be set, in the provider and in a `provider_override` block. It is the public key of the host or of the certificate authority that signed it, without the host name, for example from `ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-`. A bastion host uses `bastion_host_key` and otherwise the same `host_key`.
+
+Setting `skip_host_key_verification = true` accepts any key instead, which lets whoever can intercept the connection impersonate the host. It cannot be combined with `host_key` or `bastion_host_key`. Earlier versions accepted any key when `host_key` was not set, so a configuration without it has to be updated when upgrading.
 
 ## Lazy SSH Connection Setup
 
@@ -58,6 +67,7 @@ resource "linux_script" "install_package" {
 
     host     = "127.0.0.1"
     port     = 22
+    host_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExampleEx"
     user     = "root"
     password = "root"
   }

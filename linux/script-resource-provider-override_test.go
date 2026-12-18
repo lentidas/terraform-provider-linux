@@ -57,7 +57,7 @@ func testAccLinuxScriptProviderOverrideBasicConfig(t *testing.T, conf tfConf) (s
 		resource "null_resource" "destroy_validator" {
 		    connection {
 		        type = "ssh"
-		        {{- ((.ProviderOverride.Copy).Without "id").Serialize | nindent 8 }}
+		        {{- ((.ProviderOverride.Copy).Without "id" "skip_host_key_verification").Serialize | nindent 8 }}
 		    }
 		    provisioner "remote-exec" {
 		        when = destroy
@@ -108,7 +108,7 @@ func testAccLinuxScriptProviderOverrideBasicConfig(t *testing.T, conf tfConf) (s
 		    }
 		    connection {
 		        type = "ssh"
-		        {{- ((.ProviderOverride.Copy).Without "id").Serialize | nindent 8 }}
+		        {{- ((.ProviderOverride.Copy).Without "id" "skip_host_key_verification").Serialize | nindent 8 }}
 		    }
 		    provisioner "file" {
 		        content = self.triggers["content"]
@@ -202,7 +202,7 @@ func testAccLinuxScriptProviderOverrideNoUpdateConfig(t *testing.T, conf tfConf)
 		resource "null_resource" "destroy_validator" {
 			connection {
 				type = "ssh"
-				{{- ((.ProviderOverride.Copy).Without "id").Serialize | nindent 8 }}
+				{{- ((.ProviderOverride.Copy).Without "id" "skip_host_key_verification").Serialize | nindent 8 }}
 			}
 			provisioner "remote-exec" {
 				when = destroy
@@ -217,7 +217,7 @@ func testAccLinuxScriptProviderOverrideNoUpdateConfig(t *testing.T, conf tfConf)
 		resource "null_resource" "directory" {
 			connection {
 				type = "ssh"
-				{{- ((.ProviderOverride.Copy).Without "id").Serialize | nindent 8 }}
+				{{- ((.ProviderOverride.Copy).Without "id" "skip_host_key_verification").Serialize | nindent 8 }}
 			}
 
 			triggers = {
@@ -273,7 +273,7 @@ func testAccLinuxScriptProviderOverrideNoUpdateConfig(t *testing.T, conf tfConf)
 			}
 			connection {
 				type = "ssh"
-				{{- ((.ProviderOverride.Copy).Without "id").Serialize | nindent 8 }}
+				{{- ((.ProviderOverride.Copy).Without "id" "skip_host_key_verification").Serialize | nindent 8 }}
 			}
 			provisioner "file" {
 				content = self.triggers["content"]
@@ -302,7 +302,7 @@ func testAccLinuxScriptProviderOverrideNoUpdateConfig(t *testing.T, conf tfConf)
 			depends_on = [ null_resource.create_validator ]
 			connection {
 				type = "ssh"
-				{{- ((.ProviderOverride.Copy).Without "id").Serialize | nindent 8 }}
+				{{- ((.ProviderOverride.Copy).Without "id" "skip_host_key_verification").Serialize | nindent 8 }}
 			}
 			provisioner "remote-exec" {
 				inline = [
@@ -534,7 +534,7 @@ func testAccLinuxScriptProviderOverrideFailedReadConfig(t *testing.T, conf tfCon
 
 		    connection {
 		        type = "ssh"
-		        {{- ((.ProviderOverride.Copy).Without "id").Serialize | nindent 8 }}
+		        {{- ((.ProviderOverride.Copy).Without "id" "skip_host_key_verification").Serialize | nindent 8 }}
 		    }
 		
 		    {{ if .Extra.ShouldDelete -}}
@@ -681,7 +681,7 @@ func testAccLinuxScriptProviderOverrideComputedConfig(t *testing.T, conf tfConf)
 		resource "null_resource" "tainter" {
 		    connection {
 		        type = "ssh"
-		        {{- ((.ProviderOverride.Copy).Without "id").Serialize | nindent 8 }}
+		        {{- ((.ProviderOverride.Copy).Without "id" "skip_host_key_verification").Serialize | nindent 8 }}
 		    }
 		
 		    
