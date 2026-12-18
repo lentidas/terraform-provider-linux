@@ -153,18 +153,16 @@
 
 ### ⚠ BREAKING CHANGES
 
-* hardens authentication, uploads and secret handling
-* a script is readable only by the user that connects, so an interpreter that switches user, such as `sudo -u` or `su`, can no longer read it. Uploaded files are no longer world-readable while they are being transferred.
-* a mode that is not three or four octal digits, and an owner or group outside 0 to 4294967294, are now rejected at validation. A resource that relied on an ID above 65535 wrapping around will plan a change to the real ID.
+* Requires a host key unless the verification is turned off.
+* A configuration that does not set `host_key` fails to connect. Set `host_key` to the public key of the host, for example the output of `ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-`, or set `skip_host_key_verification = true` to keep accepting any key.
+* Binds local forwards to loopback by default.
+* A `linux_local_forward` that does not set `local_host` now listens on `127.0.0.1` only. Set `local_host = "0.0.0.0"` to keep accepting connections on every network interface.
 
 ### Bug Fixes
 
-* hardens authentication, uploads and secret handling ([d90b953](https://github.com/lentidas/terraform-provider-linux/commit/d90b95372cd283bc276259f8a8c3ebd229c46a2f))
-* keeps key material out of certificate authentication errors ([7011200](https://github.com/lentidas/terraform-provider-linux/commit/70112003b21bd47c9adb1adce820c040689b33d9))
-* keeps sensitive environment values out of logs and errors ([612b401](https://github.com/lentidas/terraform-provider-linux/commit/612b401ab7b1281653e299739d3090c211b193af))
-* stages uploads privately and quotes the SCP target ([9c2c190](https://github.com/lentidas/terraform-provider-linux/commit/9c2c190615a326c93405cf930d8efd06cee115d4))
-* validates owner, group and mode and supports 32-bit IDs ([098457b](https://github.com/lentidas/terraform-provider-linux/commit/098457b5c7cc7bdbc740298c096d0ea24e626554))
-* verifies the bastion against its own host key ([510b259](https://github.com/lentidas/terraform-provider-linux/commit/510b259793afa8f0c2f2865a0add35114a361222))
+* binds local forwards to loopback by default ([c757cdc](https://github.com/lentidas/terraform-provider-linux/commit/c757cdc00479b186f8619aaa2ea4b3f6b89edae4))
+* connects again after a failed attempt instead of remembering it ([59c93b1](https://github.com/lentidas/terraform-provider-linux/commit/59c93b1b26d5821da3b5f73146d5cfdcc7feb1d9))
+* requires a host key unless the verification is turned off ([02d7cf5](https://github.com/lentidas/terraform-provider-linux/commit/02d7cf56324c8aaab4163b5f55762f075aebe204))
 
 
 ### Documentation
