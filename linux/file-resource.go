@@ -248,5 +248,6 @@ func fileResource() *schema.Resource {
 		ReadContext:   hfr.Read,
 		UpdateContext: hfr.Update,
 		DeleteContext: hfr.Delete,
+		CustomizeDiff: checkProviderOverrideHostKey,
 	}
 }

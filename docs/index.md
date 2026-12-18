@@ -50,7 +50,7 @@ provider "linux" {
 
 The provider only connects to a host whose key it can verify, so `host_key` has to be set, in the provider and in a `provider_override` block. It is the public key of the host or of the certificate authority that signed it, without the host name, for example from `ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-`. A bastion host uses `bastion_host_key` and otherwise the same `host_key`.
 
-Setting `skip_host_key_verification = true` accepts any key instead, which lets whoever can intercept the connection impersonate the host. It cannot be combined with `host_key` or `bastion_host_key`. Earlier versions accepted any key when `host_key` was not set, so a configuration without it has to be updated when upgrading.
+Setting `skip_host_key_verification = true` accepts any key instead, which lets whoever can intercept the connection impersonate the host. It cannot be combined with `host_key` or `bastion_host_key`. A `provider_override` block that has neither fails at plan time, before anything is changed, and names the two settings. Earlier versions accepted any key when `host_key` was not set, so a configuration without it has to be updated when upgrading.
 
 ## Lazy SSH Connection Setup
 

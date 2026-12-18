@@ -162,7 +162,7 @@ The provider only connects to a host whose key it can verify, so a connection ne
 ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-
 ```
 
-Compare it with a key you trust, for example the fingerprint that the console of a new machine shows, before putting it in the configuration. Setting `skip_host_key_verification = true` instead accepts any key, which lets whoever can intercept the connection impersonate the host. It cannot be combined with `host_key` or `bastion_host_key`.
+Compare it with a key you trust, for example the fingerprint that the console of a new machine shows, before putting it in the configuration. Setting `skip_host_key_verification = true` instead accepts any key, which lets whoever can intercept the connection impersonate the host. It cannot be combined with `host_key` or `bastion_host_key`. A `provider_override` block that has neither fails at plan time, before anything is changed, and names the two settings.
 
 Earlier versions accepted any host key when `host_key` was not set. After upgrading, a configuration without it fails to connect and the error names the missing setting; add the key, or the `skip_host_key_verification` argument if you accept the risk.
 
