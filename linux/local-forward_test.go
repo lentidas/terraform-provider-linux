@@ -403,3 +403,25 @@ func TestProviderStopClosesTheLocalForwards(t *testing.T) {
 		return true
 	}, 5*time.Second, 20*time.Millisecond, "the port must be free once the provider is stopped")
 }
+
+// Without local_host the forward must not be reachable from other machines.
+func TestLocalForwardDataSourceListensOnLoopbackByDefault(t *testing.T) {
+	f := newForwardFixture(t)
+	pool := &linuxPool{def: f.l, pool: make(map[string]*linux)}
+	ds := localforwardDataSource()
+	key := f.key(t, 0)
+
+	rd := schema.TestResourceDataRaw(t, ds.Schema, map[string]interface{}{
+		"remote_host": key.remoteHost, "remote_port": key.remotePort,
+	})
+	diags := ds.ReadContext(t.Context(), rd, pool)
+	require.False(t, diags.HasError(), "%v", diags)
+
+	require.Equal(t, "127.0.0.1", rd.Get("host"))
+	pool.def.fwdMu.Lock()
+	defer pool.def.fwdMu.Unlock()
+	require.Len(t, pool.def.forwards, 1)
+	for _, forward := range pool.def.forwards {
+		require.True(t, forward.listener.Addr().(*net.TCPAddr).IP.IsLoopback(), "listening on %s", forward.listener.Addr())
+	}
+}

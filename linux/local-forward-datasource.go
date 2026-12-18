@@ -40,10 +40,12 @@ var schemaLocalForwardDataSource = map[string]*schema.Schema{
 	},
 
 	attrLocalForwardLHost: {
-		Description: "Local address to listen on. The default, `0.0.0.0`, accepts connections on every network interface.",
-		Type:        schema.TypeString,
-		Optional:    true,
-		Default:     "0.0.0.0",
+		Description: "Local address to listen on. The default, `127.0.0.1`, only accepts connections from this machine. " +
+			"Use `0.0.0.0` to accept connections on every network interface, which lets other machines use the " +
+			"credentials of the SSH connection through the forward.",
+		Type:     schema.TypeString,
+		Optional: true,
+		Default:  "127.0.0.1",
 	},
 	attrLocalForwardLPort: {
 		Type:        schema.TypeInt,
