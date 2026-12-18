@@ -103,83 +103,21 @@ You can also install a release archive by hand, for example on a machine without
 
 ## Usage
 
+The provider manages files, directories and arbitrary objects described by commands over SSH, with the lifecycle of Terraform and OpenTofu. The [provider documentation](docs/index.md) describes the connection settings and has a complete example, and each resource has its own page:
+
 ```hcl
 provider "linux" {
-    host = "127.0.0.1"
-    port = 22
-    host_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExampleEx"
-    user = "root"
-    password = "root"
-}
-
-resource "linux_directory" "directory" {
-    path = "/tmp/linux/dir"
-    owner = 1000
-    group = 1000
-    mode = "755"
-    overwrite = true
-    recycle_path = "/tmp/recycle"
-}
-
-resource "linux_file" "file" {
-    path = "/tmp/linux/file"
-    content = <<-EOF
-        hello world
-    EOF
-    owner = 1000
-    group = 1000
-    mode = "644"
-    overwrite = true
-    recycle_path = "/tmp/recycle"
-}
-
-locals {
-    package_name = "apache2"
-}
-
-resource "linux_script" "install_package" {
-    lifecycle_commands {
-        create = "apt update && apt install -y $PACKAGE_NAME=$PACKAGE_VERSION"
-        read = "apt-cache policy $PACKAGE_NAME | grep 'Installed:' | grep -v '(none)' | awk '{ print $2 }' | xargs | tr -d '\n'"
-        update = "apt update && apt install -y $PACKAGE_NAME=$PACKAGE_VERSION"
-        delete = "apt remove -y $PACKAGE_NAME"
-    }
-    environment = {
-        PACKAGE_NAME = local.package_name
-        PACKAGE_VERSION = "2.4.71-1~deb13u1"
-    }
-    triggers = {
-        PACKAGE_NAME = local.package_name
-    }
+  host     = "127.0.0.1"
+  host_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExampleEx"
+  user     = "root"
+  password = "root"
 }
 ```
 
-### Host key verification
-
-The provider only connects to a host whose key it can verify, so a connection needs `host_key`: the public key of the host, or of the certificate authority that signed it, without the host name. It also applies to a bastion host, which uses `bastion_host_key` and otherwise the same `host_key`. This works in a `provider_override` block too. The key of a host is printed by:
-
-```shell
-ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-
-```
-
-Compare it with a key you trust, for example the fingerprint that the console of a new machine shows, before putting it in the configuration. Setting `skip_host_key_verification = true` instead accepts any key, which lets whoever can intercept the connection impersonate the host. It cannot be combined with `host_key` or `bastion_host_key`.
-
-Earlier versions accepted any host key when `host_key` was not set. After upgrading, a configuration without it fails to connect and the error names the missing setting; add the key, or the `skip_host_key_verification` argument if you accept the risk.
-
-### SSH connection timeout
-
-Set `timeout = "30s"` on the provider or a `provider_override` to limit the time spent establishing an SSH connection, including local Unix SSH-agent setup, retries, reconnects and any bastion hop. The default is `5m`. Cancelling an operation also interrupts a reconnect. This does not limit the runtime of remote commands.
-
-On Windows, the timeout cannot interrupt a blocked operation in an SSH agent that does not expose a closable socket.
-
-### Migrating from the upstream provider
-
-This fork is published as `lentidas/linux`. To move a configuration that used `telkomindonesia/linux`, change the `source` in `required_providers`, then replace the provider in the existing state before running `tofu init`, with no other operation running on that state. OpenTofu locks the state and keeps a backup. If your state is encrypted, pass the same variables or key configuration that you normally use.
-
-```sh
-tofu state replace-provider \
-  registry.opentofu.org/telkomindonesia/linux registry.opentofu.org/lentidas/linux
-```
+- [Host key verification](docs/index.md#host-key-verification) and the guide [Upgrade from version 0.10 to 0.11](docs/guides/upgrade-from-0.10-to-0.11.md).
+- [SSH connection timeout](docs/index.md#ssh-connection-timeout).
+- [Provider override](docs/index.md#provider-override) for connection settings per object.
+- [Migrate from the upstream provider](docs/guides/migrate-from-the-upstream-provider.md).
 
 ## Developing The Provider
 

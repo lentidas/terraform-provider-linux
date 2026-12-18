@@ -224,5 +224,9 @@ func directoryResource() *schema.Resource {
 		ReadContext:   hdr.Read,
 		UpdateContext: hdr.Update,
 		DeleteContext: hdr.Delete,
+		CustomizeDiff: checkProviderOverrideHostKey,
+
+		SchemaVersion:  1,
+		StateUpgraders: stateUpgradersV0(schemaDirectoryResource),
 	}
 }

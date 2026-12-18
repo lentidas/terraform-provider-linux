@@ -418,6 +418,9 @@ func (h handlerScriptResource) Delete(ctx context.Context, rd *schema.ResourceDa
 }
 
 func (h handlerScriptResource) CustomizeDiff(c context.Context, rd *schema.ResourceDiff, meta interface{}) (err error) {
+	if err = checkProviderOverrideHostKey(c, rd, meta); err != nil {
+		return
+	}
 	if rd.Id() == "" {
 		return // no state
 	}
@@ -466,5 +469,8 @@ func scriptResource() *schema.Resource {
 		UpdateContext: h.Update,
 		DeleteContext: h.Delete,
 		CustomizeDiff: h.CustomizeDiff,
+
+		SchemaVersion:  1,
+		StateUpgraders: stateUpgradersV0(schemaScriptResource),
 	}
 }

@@ -86,9 +86,13 @@ func checkHostKey(connInfo map[string]string) error {
 		return nil
 	}
 	if connInfo[attrProviderHostKey] == "" {
+		host := "the host"
+		if connInfo[attrProviderHost] != "" {
+			host = connInfo[attrProviderHost]
+		}
 		return fmt.Errorf("the host key of %s is not set, so the host cannot be verified: set %s to its public key, "+
 			"for example the output of `ssh-keyscan -t ed25519 <host> | cut -d' ' -f2-`, or set %s to true to accept "+
-			"any host key", connInfo[attrProviderHost], attrProviderHostKey, attrProviderSkipHostKeyVerification)
+			"any host key", host, attrProviderHostKey, attrProviderSkipHostKeyVerification)
 	}
 	return nil
 }
