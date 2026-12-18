@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.11.1](https://github.com/lentidas/terraform-provider-linux/compare/v0.11.0...v0.11.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* accepts any host key for state written before keys were required ([88d1360](https://github.com/lentidas/terraform-provider-linux/commit/88d1360fa66dec370e9d26f543d6c08843a8940a))
+* keeps a connection per set of settings instead of refusing a change ([d653e01](https://github.com/lentidas/terraform-provider-linux/commit/d653e01f309266b79c4a26b2d6b379bf0e194439))
+* lets connection settings change without a conflict ([a6ab6a3](https://github.com/lentidas/terraform-provider-linux/commit/a6ab6a3658113bd9dc23388f0d9c23f54291c798))
+* refuses a plan whose connection settings cannot verify the host ([f914801](https://github.com/lentidas/terraform-provider-linux/commit/f914801ab17d70c7560e545a08f08b95a2324c28))
+
+
+### Documentation
+
+* adds short instruction about provider overrides ([dccd27d](https://github.com/lentidas/terraform-provider-linux/commit/dccd27d1c74536f4222396aa24a7ebe79cd70d8a))
+* moves the usage details from the README to the provider docs ([a0f212f](https://github.com/lentidas/terraform-provider-linux/commit/a0f212f44b30a8279299a4b816768578af429f5f))
+
+
+### Miscellaneous Chores
+
+* completes the .gitignore in my usual style ([9cc4812](https://github.com/lentidas/terraform-provider-linux/commit/9cc48128a2e0bee5c763234cd5ea2975281f003e))
+* merge pull request [#50](https://github.com/lentidas/terraform-provider-linux/issues/50) from lentidas/fix/connection-per-settings ([a6ab6a3](https://github.com/lentidas/terraform-provider-linux/commit/a6ab6a3658113bd9dc23388f0d9c23f54291c798))
+* merge pull request [#51](https://github.com/lentidas/terraform-provider-linux/issues/51) from lentidas/fix/state-upgrade-and-plan-check ([e7be935](https://github.com/lentidas/terraform-provider-linux/commit/e7be935818a4ea4a5fb7ade368dd53d118713a15))
+* merge pull request [#52](https://github.com/lentidas/terraform-provider-linux/issues/52) ([8deb113](https://github.com/lentidas/terraform-provider-linux/commit/8deb113dfaef712a30e9aa7fc5490f422c35be74))
+* moves the generated test and build files out of build/ ([9fbfcb4](https://github.com/lentidas/terraform-provider-linux/commit/9fbfcb4cc009fd85326035a0ea7a37a75afee3d4))
+
+
+### Code Refactoring
+
+* removes the error that getLinux can no longer return ([156cb21](https://github.com/lentidas/terraform-provider-linux/commit/156cb21d8efa8269cf834247c3e22adfd9882a1c))
+
 ## [0.11.0](https://github.com/lentidas/terraform-provider-linux/compare/v0.10.4...v0.11.0) (2026-12-18)
 
 
