@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.2](https://github.com/lentidas/terraform-provider-linux/compare/v0.11.1...v0.11.2) (2026-12-29)
+
+
+### Miscellaneous Chores
+
+* merge pull request [#55](https://github.com/lentidas/terraform-provider-linux/issues/55) ([0b5d439](https://github.com/lentidas/terraform-provider-linux/commit/0b5d439dc2a3aba94cab39c22f0b11688fe267c6))
+
+
+### Continuous Integration
+
+* publishes releases only after their artifacts are attached ([18f126f](https://github.com/lentidas/terraform-provider-linux/commit/18f126fe2ce8b5963fad9cd3a3b06394a15fc6bd))
+
 ## [0.11.1](https://github.com/lentidas/terraform-provider-linux/compare/v0.11.0...v0.11.1) (2026-12-18)
 
 
