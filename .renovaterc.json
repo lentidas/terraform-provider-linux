@@ -22,6 +22,12 @@
       "matchDepTypes": ["indirect"],
       "matchPackageNames": ["golang.org/x/**"],
       "enabled": true
+    },
+    {
+      "description": "Docs tooling is a separate module that is not shippe so it is tagged as chore",
+      "matchManagers": ["gomod"],
+      "matchFileNames": ["tools/**"],
+      "semanticCommitType": "chore"
     }
   ]
 }
