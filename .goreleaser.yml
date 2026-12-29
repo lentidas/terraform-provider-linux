@@ -60,8 +60,13 @@ signs:
     # The passphrase is read from stdin instead of the arguments, so it never shows up in the process list or in logs.
     stdin: '{{ .Env.GPG_PASSPHRASE }}'
 
+# release-please creates the release as a draft holding the notes. GoReleaser attaches the artifacts to it and only then
+# publishes it, because the assets of a published immutable release cannot change.
 release:
   draft: false
+  use_existing_draft: true
+  # Lets a rerun overwrite the assets left by a partial upload.
+  replace_existing_artifacts: true
 
 changelog:
   disable: true
