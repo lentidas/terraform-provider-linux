@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/mitchellh/mapstructure v1.5.0
 	github.com/xanzy/ssh-agent v0.3.3
-	github.com/zclconf/go-cty v1.20.0
+	github.com/zclconf/go-cty v1.20.1
 	golang.org/x/crypto v0.62.0
 )
 
