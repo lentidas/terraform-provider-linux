@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.11.3](https://github.com/lentidas/terraform-provider-linux/compare/v0.11.2...v0.11.3) (2026-12-29)
+
+
+### Features
+
+* **deps:** update go module directive to v1.27.5 ([#31](https://github.com/lentidas/terraform-provider-linux/issues/31)) ([9478573](https://github.com/lentidas/terraform-provider-linux/commit/947857364998e6b29e689afb992a6a37be40c6b8))
+
+
+### Miscellaneous Chores
+
+* **deps:** update dependency opentofu to v1.13.14 ([#27](https://github.com/lentidas/terraform-provider-linux/issues/27)) ([34a18e7](https://github.com/lentidas/terraform-provider-linux/commit/34a18e736c9ec977959ea1ee7b075dfcd77e7ef6))
+* **deps:** update dependency terraform to v1.17.3 ([#28](https://github.com/lentidas/terraform-provider-linux/issues/28)) ([28ea0bd](https://github.com/lentidas/terraform-provider-linux/commit/28ea0bdce4f234766bfdac533969f081a2863602))
+* **deps:** update jdx/mise-action action to v5.8.0 ([#29](https://github.com/lentidas/terraform-provider-linux/issues/29)) ([a90b53d](https://github.com/lentidas/terraform-provider-linux/commit/a90b53de9991d5e2a97cd1047e80dcd5d121cebb))
+* merge pull request [#58](https://github.com/lentidas/terraform-provider-linux/issues/58) ([364d19a](https://github.com/lentidas/terraform-provider-linux/commit/364d19a90bb2b4e0f6401c688fb79582138a6dd0))
+
+
+### Continuous Integration
+
+* disables mise cache in release workflow ([95497f2](https://github.com/lentidas/terraform-provider-linux/commit/95497f2452c24469f04a1254e20c017e58ae7fd2))
+
 ## [0.11.2](https://github.com/lentidas/terraform-provider-linux/compare/v0.11.1...v0.11.2) (2026-12-29)
 
 
