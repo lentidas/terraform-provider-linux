@@ -62,6 +62,9 @@ jobs:
 
     - name: Set up mise
       uses: jdx/mise-action@v5.8.0
+      # Disable cache because what builds a signed release must not come from an earlier run.
+      with:
+        cache: false
 
     # The release does not wait for the tests workflow, so never publish a commit whose tests were not run.
     - name: Run Go tests
