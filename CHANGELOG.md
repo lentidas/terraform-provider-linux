@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.11.4](https://github.com/lentidas/terraform-provider-linux/compare/v0.11.3...v0.11.4) (2026-12-29)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/spf13/cast to v1.11.0 ([#64](https://github.com/lentidas/terraform-provider-linux/issues/64)) ([03c4da4](https://github.com/lentidas/terraform-provider-linux/commit/03c4da4c36895ea7185106db3401d382e46de5bc))
+* **deps:** update module golang.org/x/crypto to v0.62.0 ([#30](https://github.com/lentidas/terraform-provider-linux/issues/30)) ([ce49b52](https://github.com/lentidas/terraform-provider-linux/commit/ce49b523fdf2061a50f1ff2ebfc53604eec01b4d))
+
+
+### Miscellaneous Chores
+
+* **deps:** update debian:trixie-slim docker digest to faa19aa ([#59](https://github.com/lentidas/terraform-provider-linux/issues/59)) ([4a0dc98](https://github.com/lentidas/terraform-provider-linux/commit/4a0dc983c8778752abf786615c96ad3ff8540197))
+
+
+### Continuous Integration
+
+* configures Renovate commit types ([3dcd53e](https://github.com/lentidas/terraform-provider-linux/commit/3dcd53eee4f8267a71df9545104be74dad3c571b))
+* **deps:** update googleapis/release-please-action action to v5.0.4 ([#60](https://github.com/lentidas/terraform-provider-linux/issues/60)) ([6b7a46f](https://github.com/lentidas/terraform-provider-linux/commit/6b7a46f0230d521cb3fb34a4f3ce6ae7d4cc8019))
+* runs go mod tidy after updating dependencies ([51fa6b0](https://github.com/lentidas/terraform-provider-linux/commit/51fa6b02a5fce9d1d150c70d66e2b1c1c4f8f723))
+
 ## [0.11.3](https://github.com/lentidas/terraform-provider-linux/compare/v0.11.2...v0.11.3) (2026-12-29)
 
 
