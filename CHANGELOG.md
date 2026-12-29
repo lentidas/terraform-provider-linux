@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.11.5](https://github.com/lentidas/terraform-provider-linux/compare/v0.11.4...v0.11.5) (2026-12-29)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/zclconf/go-cty to v1.20.1 ([#36](https://github.com/lentidas/terraform-provider-linux/issues/36)) ([22d58ce](https://github.com/lentidas/terraform-provider-linux/commit/22d58ce24bdc5b11e6ce562224bac75b19de139a))
+* **deps:** update module golang.org/x/mod to v0.44.0 ([#33](https://github.com/lentidas/terraform-provider-linux/issues/33)) ([0196c47](https://github.com/lentidas/terraform-provider-linux/commit/0196c47fbcc9491ac9ffff9ebb91ae1538d517d5))
+* **deps:** update module golang.org/x/tools to v0.54.0 ([#65](https://github.com/lentidas/terraform-provider-linux/issues/65)) ([068bce2](https://github.com/lentidas/terraform-provider-linux/commit/068bce2e3d0e3f643ec522ac697fbd0bca93722a))
+
+
+### Miscellaneous Chores
+
+* **deps:** update golang.org/x/exp digest to b60be12 ([#14](https://github.com/lentidas/terraform-provider-linux/issues/14)) ([ae035cc](https://github.com/lentidas/terraform-provider-linux/commit/ae035cc956a58ede6bf44e38216944442a14d5c2))
+
+
+### Continuous Integration
+
+* **deps:** update actions/create-github-app-token action to v3.5.0 ([#62](https://github.com/lentidas/terraform-provider-linux/issues/62)) ([9ef4aa0](https://github.com/lentidas/terraform-provider-linux/commit/9ef4aa050d2c05d6e0a5342409b3c07b2b653e80))
+
 ## [0.11.4](https://github.com/lentidas/terraform-provider-linux/compare/v0.11.3...v0.11.4) (2026-12-29)
 
 
