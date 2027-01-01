@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.6](https://github.com/lentidas/terraform-provider-linux/compare/v0.11.5...v0.11.6) (2027-01-01)
+
+
+### Continuous Integration
+
+* **deps:** update jdx/mise-action action to v5.9.0 ([#67](https://github.com/lentidas/terraform-provider-linux/issues/67)) ([1768e54](https://github.com/lentidas/terraform-provider-linux/commit/1768e541cf6b859c29a91f5c30235e31efc57e61))
+
 ## [0.11.5](https://github.com/lentidas/terraform-provider-linux/compare/v0.11.4...v0.11.5) (2026-12-29)
 
 
