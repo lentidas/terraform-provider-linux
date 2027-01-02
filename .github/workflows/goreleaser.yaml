@@ -61,7 +61,7 @@ jobs:
         persist-credentials: false
 
     - name: Set up mise
-      uses: jdx/mise-action@v5.9.0
+      uses: jdx/mise-action@v5.9.1
       # Disable cache because what builds a signed release must not come from an earlier run.
       with:
         cache: false
